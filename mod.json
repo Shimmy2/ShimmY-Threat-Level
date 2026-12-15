@@ -1,0 +1,35 @@
+{
+	"caption": {
+		"en_US": "ShimmY Threat Level",
+		"ru_RU": "ShimmY Threat Level",
+		"ua_UA": ""
+	},
+	"description": {
+		"full": {
+			"en_US": "README.md",
+			"ru_RU": "README_ru.md",
+			"ua_UA": ""
+		},
+		"short": {
+			"en_US": "Right-click monsters and creature banks to see how hard the fight is for your hero.",
+			"ru_RU": "Правый щелчок по монстрам и банкам существ показывает, насколько тяжёлым будет бой для героя.",
+			"ua_UA": ""
+		}
+	},
+	"author": "ShimmY",
+	"homepage": "",
+	"icon": {
+		"file": "threat-level.png",
+		"index": 0
+	},
+	"mod_version": "1.0",
+	"priority": 0,
+	"compatibility": {
+		"class": "default",
+		"entries": {}
+	},
+	"platform": "era",
+	"info_version": "1.0",
+	"plugins": {},
+	"category": "interface"
+}

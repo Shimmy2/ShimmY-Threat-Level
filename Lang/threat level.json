@@ -1,0 +1,12 @@
+{
+    "shimmy": {
+        "threat": {
+            "label": "Threat level:",
+            "trivial": "Trivial",
+            "easy": "Easy",
+            "matched": "Matched",
+            "challenging": "Challenging",
+            "impossible": "Impossible"
+        }
+    }
+}

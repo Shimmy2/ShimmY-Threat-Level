@@ -1,0 +1,12 @@
+{
+    "shimmy": {
+        "threat": {
+            "label": "Уровень угрозы:",
+            "trivial": "Пустяковый",
+            "easy": "Лёгкий",
+            "matched": "Равный",
+            "challenging": "Трудный",
+            "impossible": "Невозможный"
+        }
+    }
+}

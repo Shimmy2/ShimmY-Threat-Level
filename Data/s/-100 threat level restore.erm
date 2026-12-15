@@ -1,0 +1,7 @@
+ZVSE2
+
+** SHIMMY THREAT LEVEL - second part (priority -100, runs AFTER the GEM scripts)
+** Restores the "Guarded by" text after GEM has shown its picture popup.
+
+!?FU(gem_CreatureBankCalcGuardsAndSetText);
+!!FU(ThreatLevel_RestoreGuardedBy):P;
