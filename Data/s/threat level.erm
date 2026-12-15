@@ -841,6 +841,53 @@ ZVSE2
 !!VR(commanderHitPoints):*(artHealth) :100;
 !!VR(commanderDamage):*(artDamage) :100;
 !!VR(speed):+(artSpeed);
+; Advanced Classes Mod: its own skill table (Attack and Defense +3/7/12/18/25),
+; the hero's stats and the class modifiers (percent, from its kills), commander
+; artifacts as in its commander screen; in battle it multiplies the game's values
+!!if&i^threat_acmOn^=(TRUE);
+  !!CO(hero):P0/?(acmAttack:y) P1/?(acmDefense:y) P5/?(acmSpeed:y);
+  !!VR(modAttack:y):S100;
+  !!VR(modDefense:y):S100;
+  !!VR(modDamage:y):S100;
+  !!VR(modHealth:y):S100;
+  !!VR(modSpeed:y):S100;
+  !!VR(constSpeed:y):S0;
+  !!FU(Check_Com_Masteries):P(hero)/?(acmMastery:y)/0/0/?(acmClass:y)/?(modAttack)/?(modDefense)/?(modDamage)/?(modHealth)/?(modSpeed)/0/0/0/?(constSpeed);
+  !!VR(modAttack)&(modAttack)<=0:S100;
+  !!VR(modDefense)&(modDefense)<=0:S100;
+  !!VR(modDamage)&(modDamage)<=0:S100;
+  !!VR(modHealth)&(modHealth)<=0:S100;
+  !!VR(modSpeed)&(modSpeed)<=0:S100;
+  !#VA(acmBonus[6]:y);
+  !!VR(acmBonus[0]):C0/3/7/12/18/25;
+  !!VR(attackIndex:y):S(attackLevel) F0/5;
+  !!VR(defenseIndex:y):S(defenseLevel) F0/5;
+  !!VR(acmAttack):+(acmBonus[attackIndex]);
+  !!VR(acmDefense):+(acmBonus[defenseIndex]);
+  !!HE(hero):F?(acmHeroAttack:y)/?(acmHeroDefense:y)/?(acmHeroPower:y)/?(acmHeroKnowledge:y);
+  !!VR(acmAttack):+(acmHeroAttack);
+  !!VR(acmDefense):+(acmHeroDefense);
+  ; artifacts: Axe of Smashing / Hardened Shield +battles/12 +5, Boots of Haste +battles/20 +1
+  !!VR(axeBonus:y):S0;
+  !!VR(shieldBonus:y):S0;
+  !!VR(bootsBonus:y):S0;
+  !!re (acmSlot:y)/0/5;
+    !!CO(hero):A3/(acmSlot)/?(acmArt:y)/?(acmBattles:y);
+    !!VR(axeBonus)&(acmArt)=146:S(acmBattles) :12 +5;
+    !!VR(shieldBonus)&(acmArt)=154:S(acmBattles) :12 +5;
+    !!VR(bootsBonus)&(acmArt)=151:S(acmBattles) :20 +1;
+  !!en;
+  !!VR(acmAttack):+(axeBonus) *(modAttack) :100;
+  !!VR(acmDefense):+(shieldBonus) *(modDefense) :100;
+  ; the hero's part is added by the matchup: keep only the commander's own
+  !!VR(commanderAttack):S(acmAttack) -(acmHeroAttack);
+  !!VR(commanderDefense):S(acmDefense) -(acmHeroDefense);
+  !!VR(commanderHitPoints):*(modHealth) :100;
+  ; ACM damage is P3 / 2 .. P3 (WoG: P3 .. 2 x P3)
+  !!VR(commanderDamage):*(modDamage) :200;
+  !!FU(ThreatLevel_CommanderSkillValue):P5/(speedLevel)/?(acmSpeedTable:y);
+  !!VR(speed):S(acmSpeedTable) +(acmSpeed) -4 *(modSpeed) :100 +(constSpeed) +(bootsBonus);
+!!en;
 !!VRi^threat_commanderHitPoints^:S(commanderHitPoints);       [the commander keeps the battle going alone]
 !!VRi^threat_commanderDefense^:S(commanderDefense);
 !!VR(product:y):S(commanderHitPoints) *(commanderDamage);
@@ -863,6 +910,12 @@ ZVSE2
 !!VRi^threat_stackDefense7^:S(commanderDefense) +(extraDefense);
 !!VR(commanderDefense):+(extraDefense) +(heroDefense);          [Death Stare: the guards hit his real Defense]
 !!VRi^threat_commanderDefense^:S(commanderDefense);
+; debug: his real stats, as in brackets in his window
+!!VRi^threat_dbgComAttack^:Si^threat_stackAttack7^ +(heroAttack);
+!!VRi^threat_dbgComDefense^:S(commanderDefense);
+!!VRi^threat_dbgComHealth^:S(commanderHitPoints);
+!!VRi^threat_dbgComDamage^:S(commanderDamage);
+!!VRi^threat_dbgComSpeed^:S(speed);
 ; Magic Resistance from the Magic Power skill: 5/10/20/40/65/95%%
 !!VR(resistance:y):S5;
 !!VR(resistance)&(magicLevel)=1:S10;
@@ -3633,6 +3686,15 @@ ZVSE2
       !!VRs^threat_bankDebug^:+^ %(dbgSizes)^;
     !!en;
     !!VR(message):+s^threat_bankDebug^;
+  !!en;
+  !!if&(commanderFightValue)>0;
+    !!VR(dbgMatched):Si^threat_dbgComAttack^;
+    !!VR(dbgSizes):Si^threat_dbgComDefense^;
+    !!VR(dbgSeen):Si^threat_dbgComHealth^;
+    !!VR(dbgMemory):Si^threat_dbgComDamage^;
+    !!VR(message):+^%(newLine)Commander: Att %(dbgMatched)  Def %(dbgSizes)  HP %(dbgSeen)  avg damage %(dbgMemory)^;
+    !!VR(dbgMatched):Si^threat_dbgComSpeed^;
+    !!VR(message):+^  speed %(dbgMatched)^;
   !!en;
   !!if&i^threat_henchmanFightValue^>0;
     !!VR(henchValue:y):Si^threat_henchmanFightValue^;
