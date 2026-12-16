@@ -4346,13 +4346,6 @@ ZVSE2
   !!VRi^threat_hundredth^:Si^threat_guardsFightValue^ :100 F1/2147483647;            [percent = value / (total / 100)]
   !!VRi^threat_meleeWorkPercent^:S(guardsPower) :i^threat_hundredth^ F0/100;
   !!VRi^threat_meleePercent^:*i^threat_meleeWorkPercent^ :100;
-  ; Resurrection undoes the Fire Shield losses: per cast the mana allows (max 2)
-  ; -40% at Advanced / Expert Earth Magic (the creatures stay), -20% at Basic
-  ; (they disappear after the battle)
-  !!FU(ThreatLevel_ResurrectCasts):P(hero)/(mana);
-  !!VRi^threat_resurrectKeep^:Si^threat_resurrectCasts^ *i^threat_resurrectPercent^;
-  !!VRi^threat_resurrectKeep^:*-1 +100 F0/100;               [100 - reduction]
-  !!VRi^threat_meleePercent^:*i^threat_resurrectKeep^ :100;
   !!VRi^threat_fireShieldPercent^:*i^threat_meleePercent^ *i^threat_fireShieldDamage^ :10000 +100;
   !!VR(guardsPower):*i^threat_fireShieldPercent^ :100;
 !!el;
