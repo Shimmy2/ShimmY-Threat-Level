@@ -1,0 +1,12 @@
+
+v1.1
+- Greatly improved mage hero evaluation (smarter use of damage spells, removed the spell damage cap and accounted for mods that allow 2 casts per turn (ACM, Combo skills); heroes can now defeat all guards using spells alone, provided they have enough mana and survive long enough).
+- Added creature abilities that depend on your army (Death Stare, Life Drain, Defense ignoring); added Rebirth.
+- Added compatibility with the Visions spell (exact number of creatures, a single threat level, and whether the monsters will fight, flee, or join).
+- Improved level 8 creature evaluation with more factors taken into account for more accurate threat assessment.
+- Improved Death Chamber threat level accuracy.
+- Reduced the number of calculations for banks (only the weakest and strongest possible versions are evaluated).
+- Bug fixes.
+
+v1.0
+- Initial release. Displays the threat level of monsters, banks, dwellings, Death Chamber, and Pyramid on right-click.

@@ -28,7 +28,7 @@ For creature banks the level is based on the bank's possible sizes, before and a
 - **Special terrain**: Magic Plains, Cursed Ground and others
 
 ## Guards
-- **Stats and abilities**: Fight Value, Attack, Defense, speed, shooters, flyers and spellcasters
+- **Stats and abilities**: Fight Value, Attack, Defense, speed, abilities, shooters, flyers and spellcasters
 - **WoG neutral stack experience**: rank by week and difficulty
 - **WoG neutral bonuses and stack size**
 - **Enhanced Monsters** and **Emerald Tower** upgrades
@@ -45,7 +45,7 @@ For creature banks the level is based on the bank's possible sizes, before and a
 - **Memory**: a bank you identified stays known after the weekly visit reset, until someone fights it
 
 ### Hot-seat and network games
-Every human player sees only what he has found out himself. A bank you looted still looks like the old, grown bank to the other players until they visit it.
+Every human player sees only what he has found out himself. A bank you looted still looks like a normal bank (or an old, grown bank, if bank growth is active) to the other players until they visit it.
 
 ## Settings
 Balance values are in `Data/s/threat level.erm`, function `ThreatLevel_Config`:
@@ -59,9 +59,7 @@ Balance values are in `Data/s/threat level.erm`, function `ThreatLevel_Config`:
 3. Start a new game and have fun
 
 ## Compatibility
-Compatible with WoG Scripts, ERA Scripts, Third Upgrade Mod, Advanced Classes Mod, Enhanced Henchmen, Mixed Neutrals, ShimmY Power Spells and GEM.
-
-The AI does not use the threat level.
+Compatible with WoG Scripts, ERA Scripts, Third Upgrade Mod, Advanced Classes Mod, Enhanced Henchmen, Mixed Neutrals, ShimmY Power Spells, Combo Skills and GEM.
 
 ## Languages
 English and Russian.
