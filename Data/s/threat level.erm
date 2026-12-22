@@ -102,6 +102,7 @@ ZVSE2
 !!VRi^threat_wogLightningPercent^:S0;      WoG level 8: Lord of Thunder lightning (in melee): percent on their value
 !!VRi^threat_deathStareRefHP^:S50;        Mighty Gorgons: Death Stare as in the table against creatures of this hit points
 !!VRi^threat_deathStareMaxPercent^:S100;  Death Stare: at most this percent more against big creatures (level 7-8)
+!!VRi^threat_santaGuardsPercent^:S27;      WoG Santa Gremlins: 3 stacks of Gremlins guard each stack (3 x 55 on 300, half: they only retaliate)
 !!VRi^threat_ownSpellMaxLoss^:S10;         Armageddon / Death Ripple: cast only if they kill less than this percent of your army, as for Trivial
 !!VRi^threat_deathStareShare^:S30;        Mighty Gorgons: part of their value from Death Stare (percent)
 !!VRi^threat_vampireDrainShare^:S25;      Vampire Lords: part of their value from the drain (none against non-living)
@@ -112,8 +113,8 @@ ZVSE2
 !!VRi^threat_battleRounds^:S3;           rounds a battle lasts (war machines, Ammo Cart, Combo General, summons)
 !!VRi^threat_summonFocusPercent^:S50;      summons: part of the guards' attacks that go to our real creatures
 !!VRi^threat_fireShieldDamage^:S50;       Fire Shield: effect on the melee part of the army (felt in game)
-!!VRi^threat_maxSpellCasts^:S10;         most rounds of damage spells counted (safety limit; mana and the army's life end them first)
-!!VRi^threat_roundLossPercent^:S25;      each round the remaining guards kill this percent of an army as strong as them
+!!VRi^threat_maxSpellCasts^:S2;          rounds of damage spells counted (x casts per round, mana permitting)
+!!VRi^threat_maxSpellKillPercent^:S50;   damage spells kill at most this percent of the guards (50: they can double your ratio)
 !!VRi^threat_buffSpellCount^:S2;          only the best N buff/curse spells count (one spell per round, 1-4)
 !!VRi^threat_maxBuffBonus^:S25;          max total bonus from buffs (percent)
 ; (buffs by the best magic school: none 40%, Basic 55%, Advanced 70%, Expert 125%)
@@ -152,7 +153,7 @@ ZVSE2
 !!VRi^threat_chamberPercent^:S100;       Death Chamber: extra on top of the bank bonus and the computed effects (100 = nothing extra)
 !!VRi^threat_lichKingPercent^:S150;      Lich King: speed 50 and endless retaliation (real stats, double attack and the rest are computed)
 
-!!VRi^threat_debug^:S0;                  1 = show the numbers in the popup (for balancing)
+!!VRi^threat_debug^:S1;                  1 = show the numbers in the popup (for balancing)
 !!VRi^threat_trace^:S0;                  1 = write the steps to the adventure map log (for debugging)
 
 
@@ -296,9 +297,12 @@ ZVSE2
 !!VR(spellPowerPart:y):S(powerDamage) *i^threat_spellPower^;
 !!VR(damage):+(spellPowerPart);
 !!VR(damage):*i^threat_sorceryFactor^ :100;              Sorcery
-!!VR(damage)&(schoolLevel)=4:*110 :100;                  ACM Master school: +10%
-!!VR(damage)&i^threat_acmSpellFactor^>0:*i^threat_acmSpellFactor^ :100;   ACM Channeling
-!!VR(damage)&(schoolLevel)>=5:*125 :100;                 ACM Grandmaster school: +25%
+; ACM: its own function gives the whole percent for this spell (artifacts, sets, Master / Grandmaster
+; schools, element specialists, Channeling, rewards)
+!!if&i^threat_acmOn^=(TRUE);
+  !!FU(H3_Calc_Normal_Spell_Damage):P(hero)/?(acmDamagePercent:y)/?(acmExtraDamage:y)/0/(spell)/0;
+  !!VR(damage)&(acmDamagePercent)>100:*(acmDamagePercent) :100;
+!!en;
 !!VR(damage)&i^threat_criticalSorceryFactor^>0:*i^threat_criticalSorceryFactor^ :100;   ERA Critical Sorcery
 ; Orbs of the Firmament / Silt / Tempestuous Fire / Driving Rain: +50% on their school
 !!SS(spell):S?(spellSchools:y);
@@ -341,8 +345,6 @@ ZVSE2
 !!en;
 !!VR(stacksTenths:y):S(guardStacks) *10;
 !!VR(stacksHit)&(stacksHit)>(stacksTenths):S(stacksTenths);
-!!VR(earlyStacksHit:y):S(stacksHit);
-!!VR(earlyDamage:y):S0;
 !!VR(stackCap:y):Si^threat_guardsMaxStackHitPoints^;
 !!if&(stackCap)>0/(spellClass)=4;
   !!VR(damage):S0;
@@ -359,19 +361,15 @@ ZVSE2
   !!en;
 !!el&(stackCap)>0;
   !!VR(damage)&(damage)>(stackCap):S(stackCap);
-  !!VR(earlyDamage):S(damage) *(earlyStacksHit) :10;
   !!VR(damage):*(stacksHit) :10;
   ; the stacks hit are average ones, not all the biggest: at most their share of all the guards
   !!VR(shareCap:y):Si^threat_guardsHitPoints^ *(stacksHit) :(stacksTenths);
   !!VR(damage)&(shareCap)>0/(damage)>(shareCap)/(stacksHit)>10:S(shareCap);
-  !!VR(earlyDamage)&(shareCap)>0/(earlyDamage)>(shareCap)/(earlyStacksHit)>10:S(shareCap);
 !!el;
   !!VR(damage):*(areaEfficiency) :100;                    [stacks unknown: the old area factor]
 !!en;
 ; the best spell for these guards: what it kills, not its raw damage
 !!FU(ThreatLevel_KillPercent):P(spellClass)/(damage)/?(killPercent:y)/?(vulnerablePercent:y);
-!!VR(earlyKill:y):S(killPercent);
-!!FU(ThreatLevel_KillPercent)&(earlyDamage)>0:P(spellClass)/(earlyDamage)/?(earlyKill)/?(earlyVulnerable:y);
 ; Armageddon hits your army too: what it kills of yours (percent of your
 ; fight value) is taken from its value; it is not cast if it kills more of yours
 !!VR(ownKill:y):S0;
@@ -392,7 +390,6 @@ ZVSE2
   !!if&(killPercent)>0;
     !!VRi^threat_bestCastOwnKill^:S(ownKill);
     !!VRi^threat_bestCastKill^:S(killPercent);
-    !!VRi^threat_bestCastKillEarly^:S(earlyKill);              [bank, round 1]
     !!VRi^threat_bestCastWidth^:S(stacksHit) +9 :10;            [stacks it hits, rounded up]
     !!VRi^threat_bestCastVulnerable^:S(vulnerablePercent);
     !!VRi^threat_bestCastSpell^:S(spell);
@@ -534,7 +531,13 @@ ZVSE2
 !!en;
 !!VR(fireImmune:y):S(flags) &(MON_FLAG_FIRE_IMMUNITY);
 !!VR(fireImmune)|(creatureType)=(MON_FIRE_ELEMENTAL)/(creatureType)=(MON_ENERGY_ELEMENTAL)/(creatureType)=(MON_EFREETI)/(creatureType)=(MON_EFREET_SULTAN)/(creatureType)=(MON_FIREBIRD)/(creatureType)=(MON_PHOENIX):S1;
+!!VR(fireImmune)|(creatureType)=(MON_HELL_STEED)/(creatureType)=(MON_FIRE_MESSENGER):S1;   [WoG]
 !!VR(result)&(element)=4/(fireImmune)<>0:S0;
+; WoG messengers: immune to the magic of their element
+!!VR(result)&(creatureType)=(MON_WATER_MESSENGER)/(element)=1:S0;
+!!VR(result)&(creatureType)=(MON_AIR_MESSENGER)/(element)=2:S0;
+!!VR(result)&(creatureType)=(MON_EARTH_MESSENGER)/(element)=3:S0;
+!!VR(result)&(creatureType)=(MON_EARTH_MESSENGER)/(spellClass)=9:S0;
 !!if|(creatureType)=(MON_WATER_ELEMENTAL)/(creatureType)=(MON_ICE_ELEMENTAL);
   !!VR(result)|(spellClass)=1/(spellClass)=5:S0;
   !!VR(result)|(spellClass)=6/(spellClass)=7/(spellClass)=10:*2;
@@ -551,10 +554,55 @@ ZVSE2
   !!VR(result)&(spellClass)=8:*2;
 !!en;
 !!VR(undead:y):S(flags) &(MON_FLAG_UNDEAD);
+!!VR(undead)&(creatureType)=(MON_DRACOLICH):S1;
 !!VR(result)&(spellClass)=9/(undead)<>0:S0;
-!!VR(result)&(creatureType)=(MON_DWARF):*80 :100;
-!!VR(result)&(creatureType)=(MON_BATTLE_DWARF):*60 :100;
-!!VR(result)&(creatureType)=(MON_CRYSTAL_DRAGON):*80 :100;   [20% chance to resist hostile spells]
+; ResOunD (Third Upgrade Mod), from its Data\Creatures\*.cfg
+!!if&i^threat_resoundOn^=(TRUE)/(creatureType)>=197;
+  ; all spells: Brilliant Diamond / Chasm / Crimson / Holy / Fire / Ice Dragon, Void Elemental, Mithril
+  ; Golem, and those that absorb damage spells (Primal Faerie Dragon, Mana Skeleton)
+  !!VR(result)|(creatureType)=207/(creatureType)=231/(creatureType)=330/(creatureType)=362/(creatureType)=346/(creatureType)=347:S0;
+  !!VR(result)|(creatureType)=251/(creatureType)=324/(creatureType)=258/(creatureType)=297:S0;
+  ; Steel / Dragon Golem -80%%, Drake Golem -40%%
+  !!VR(result)|(creatureType)=209/(creatureType)=280:*20 :100;
+  !!VR(result)&(creatureType)=271:*60 :100;
+  ; cold: Life Elemental, Ice Knight, Tritons, Mermaid
+  !!if|(creatureType)=248/(creatureType)=290/(creatureType)=277/(creatureType)=285/(creatureType)=288;
+    !!VR(result)|(spellClass)=1/(spellClass)=5:S0;
+  !!en;
+  ; lightning: Master of Thunder, Lightningbird, Lava Elemental, Thunder Warrior
+  !!if|(creatureType)=212/(creatureType)=236/(creatureType)=250/(creatureType)=292;
+    !!VR(result)|(spellClass)=2/(spellClass)=4:S0;
+  !!en;
+  ; fire: Efreeti Rajah, Plasma Elemental, Divine Phoenix, Fire Paladin, Vermilion Bird
+  !!if|(creatureType)=218/(creatureType)=249/(creatureType)=252/(creatureType)=289/(creatureType)=294;
+    !!VR(result)&(element)=4:S0;
+  !!en;
+  !!VR(result)&(creatureType)=238/(spellClass)=8:S0;         [Ancestral Behemoth: Meteor Shower]
+  ; double damage: Plasma Elemental from cold, Hurricane Elemental from lightning and fire
+  !!if&(creatureType)=249;
+    !!VR(result)|(spellClass)=1/(spellClass)=5:*2;
+  !!en;
+  !!if&(creatureType)=247;
+    !!VR(result)|(spellClass)=2/(spellClass)=4/(element)=4:*2;
+  !!en;
+!!en;
+; chance to resist: Dwarves 20%%, Battle Dwarves 40%%, Crystal Dragons and WoG Dracoliches 20%%;
+; ACM Mages (Magic Pierce) take 15 / 25 points off it
+!!VR(resistChance:y):S0;
+!!VR(resistChance)|(creatureType)=(MON_DWARF)/(creatureType)=(MON_CRYSTAL_DRAGON)/(creatureType)=(MON_DRACOLICH):S20;
+!!VR(resistChance)&(creatureType)=(MON_BATTLE_DWARF):S40;
+!!if&i^threat_resoundOn^=(TRUE);
+  !!VR(resistChance)&(creatureType)=203:S60;                 [Battle Veteran Dwarf]
+  !!VR(resistChance)&(creatureType)=254:S50;                 [Necross Dragon]
+!!en;
+!!if&(resistChance)>0;
+  !!if&i^threat_acmOn^=(TRUE)/i^threat_rankHero^>=0;
+    !!FU(ACM_Calc_Magic_Pierce):Pi^threat_rankHero^/?(pierceRate:y);   [a negative number]
+    !!VR(resistChance):+(pierceRate) F0/100;
+  !!en;
+  !!VR(spellShare:y):S100 -(resistChance);
+  !!VR(result):*(spellShare) :100;
+!!en;
 !!VR(result)&(creatureType)=(MON_STONE_GOLEM):*50 :100;
 !!VR(result)&(creatureType)=(MON_IRON_GOLEM):*25 :100;
 !!VR(result)&(creatureType)=(MON_GOLD_GOLEM):*15 :100;
@@ -660,71 +708,6 @@ ZVSE2
 !!VR(result):S(vulnerablePermille) *(killedPermille) :10000;
 !!VR(vulnerable):S(vulnerablePermille) :10;
 
-** ---------------------------------------------------------------------
-**  Your army by creature kind (the stacks of one kind count together, so
-**  splitting a stack does not help): hit points and fight value per kind,
-**  for the guards' blows while you cast (ThreatLevel_GroupHit)
-** ---------------------------------------------------------------------
-!?FU(ThreatLevel_GroupInit);
-!#VA(hero:x);
-!!VRi^threat_groupCount^:S0;
-!!VRi^threat_groupTotalValue^:S0;
-!!FU&(hero)<0:E;
-!!re (slot:y)/0/6;
-  !!HE(hero):C0/(slot)/?(creatureType:y)/?(creatureCount:y);
-  !!co|(creatureType)<0/(creatureCount)<=0;
-  !!MA:F(creatureType)/?(unitValue:y) P(creatureType)/?(unitHP:y);
-  !!VR(unitHP)&(unitHP)<1:S1;
-  !!VR(stackHP:y):S(unitHP) *(creatureCount);
-  !!VR(stackValue:y):S(unitValue) *(creatureCount);
-  !!VRi^threat_groupTotalValue^:+(stackValue);
-  ; same kind already counted: add to it
-  !!VR(found:y):S-1;
-  !!re (group:y)/1/i^threat_groupCount^;
-    !!VR(found)&i^threat_groupType%(group)^=(creatureType):S(group);
-  !!en;
-  !!if&(found)<0;
-    !!VRi^threat_groupCount^:+1;
-    !!VR(found):Si^threat_groupCount^;
-    !!VRi^threat_groupType%(found)^:S(creatureType);
-    !!VRi^threat_groupHP%(found)^:S0;
-    !!VRi^threat_groupUnitValue%(found)^:S(unitValue);
-    !!VRi^threat_groupUnitHP%(found)^:S(unitHP);
-  !!en;
-  !!VRi^threat_groupHP%(found)^:+(stackHP);
-!!en;
-
-; attacks blows of damagePerBlow hit points: each one on your most valuable kind
-; left, at most all of it -> result: fight value lost, percent of your army
-!?FU(ThreatLevel_GroupHit);
-!#VA(attacks:x) (damagePerBlow:x) (result:x);
-!!VR(result):S0;
-!!FU|(attacks)<=0/(damagePerBlow)<=0/i^threat_groupCount^<=0/i^threat_groupTotalValue^<=0:E;
-!!VR(lostValue:y):S0;
-!!re (blow:y)/1/(attacks);
-  ; the most valuable kind still alive
-  !!VR(target:y):S0;
-  !!VR(targetValue:y):S0;
-  !!re (group:y)/1/i^threat_groupCount^;
-    !!VR(groupHP:y):Si^threat_groupHP%(group)^;
-    !!VR(groupValue:y):S(groupHP) :i^threat_groupUnitHP%(group)^ *i^threat_groupUnitValue%(group)^;
-    !!if&(groupHP)>0/(groupValue)>(targetValue);
-      !!VR(target):S(group);
-      !!VR(targetValue):S(groupValue);
-    !!en;
-  !!en;
-  !!br&(target)=0;
-  !!VR(targetHP:y):Si^threat_groupHP%(target)^;
-  !!VR(hit:y):S(damagePerBlow);
-  !!VR(hit)&(hit)>(targetHP):S(targetHP);
-  !!VRi^threat_groupHP%(target)^:-(hit);
-  !!VR(hitValue:y):S(hit) *i^threat_groupUnitValue%(target)^ :i^threat_groupUnitHP%(target)^;
-  !!VR(lostValue):+(hitValue);
-!!en;
-!!VR(totalHundredth:y):Si^threat_groupTotalValue^ :100;
-!!VR(totalHundredth)&(totalHundredth)<1:S1;
-!!VR(result):S(lostValue) :(totalHundredth) F0/100;
-
 ** Damage spread over the stacks kills only whole creatures: big creatures
 ** (hit points close to or above the damage each stack takes) die less often
 ** than the hit points say. The casts hit the same few stacks (the spell's
@@ -759,9 +742,9 @@ ZVSE2
 **  Spell plan: one pass, the mana goes to the most useful casts.
 **  Value of a cast (percent on the power ratio):
 **    damage cast: guards killed (k%) -> k / (100 - k); the best spell for
-**    these guards (immunities, resistance), casts round after round until the
-**    guards it hurts are dead, the mana ends or the army falls (each round the
-**    guards still alive kill i^threat_roundLossPercent^ x their / our value)
+**    these guards (immunities, resistance), at most i^threat_maxSpellCasts^
+**    rounds and i^threat_maxSpellKillPercent^ of the guards: the threat level
+**    compares powers, the spells only improve it
 **    buff: its bonus with the school factor, halved (it grows with the square root)
 **  Taken best first while the mana lasts (real mana costs; max casts / buffs as in the config).
 **  -> buffBonus (percent) and i^threat_planDamage^ (total spell damage)
@@ -770,85 +753,19 @@ ZVSE2
 !#VA(mana:x) (guardsHitPoints:x) (buffBonus:x);
 !!VR(buffBonus):S0;
 !!VRi^threat_planDamage^:S0;
-!!VRi^threat_planRippleRounds^:S0;                             [Death Chamber: rounds of the King's Ripples counted here]
 ; magic school: none 40%, Basic 55%, Advanced 70%, Expert 125% (mass spells)
 !!VR(schoolFactor:y):S40;
 !!VR(schoolFactor)&i^threat_bestSchool^=1:S55;
 !!VR(schoolFactor)&i^threat_bestSchool^=2:S70;
 !!VR(schoolFactor)&i^threat_bestSchool^>=3:S125;
+!!VR(schoolFactor)&i^threat_bestSchool^=4:S135;               [ACM Master / Grandmaster school: new effects on the buffs]
+!!VR(schoolFactor)&i^threat_bestSchool^>=5:S150;
 !!VR(guardsHitPoints)&(guardsHitPoints)<1:S1;
 
 !!VR(castDamage:y):Si^threat_bestCastDamage^;
 !!VR(castCost:y):Si^threat_bestCastCost^;
 !!VR(killPerCast:y):Si^threat_bestCastKill^;                  [percent of the guards one cast kills]
 !!VR(vulnerablePercent:y):Si^threat_bestCastVulnerable^;      [the rest is immune to that spell]
-; the army lives while the remaining guards hit it, round after round
-!!VR(armyLeft:y):S100;
-!!VRi^threat_planOwnLoss^:S0;
-!!VRi^threat_planRoundLoss^:S-1;
-!!VRi^threat_planDebugKilled^:S-1;
-!!VRi^threat_planDebugLeft^:S-1;
-!!VRi^threat_planDebugHundredth^:S-1;
-!!VR(armyHundredth:y):Si^threat_planArmyValue^ :100;
-!!VR(armyHundredth)&(armyHundredth)<1:S1;
-; what one round of all the guards takes from your army (percent): their damage
-; (Attack against your Defense: +5%% / -2.5%% per point) on your creatures' hit points
-!!FU(ThreatLevel_ArmyProfile):Pi^threat_rankHero^;
-!!VR(fullRoundLoss:y):S-1;
-!!VR(guardStacksPlan:y):Si^threat_guardsStacks^;
-!!VR(guardStacksPlan)&(guardStacksPlan)<1/i^threat_isBank^=(TRUE):S5;
-!!VR(guardStacksPlan)&(guardStacksPlan)<1:S2;
-!!VR(ourStacks:y):Si^threat_profileStacks^;
-!!VR(ourStacks)&(ourStacks)<1:S1;
-!!if&i^threat_guardsDamage^>0/i^threat_profileTotalHP^>0;
-  !!VR(guardsAttack:y):S0;
-  !!VR(guardsAttack)&i^threat_guardsStatWeight^>0:Si^threat_guardsAttackSum^ :i^threat_guardsStatWeight^;
-  !!VR(attackDifference:y):S(guardsAttack) -i^threat_profileDefense^;
-  !!VR(damageFactor:y):S100;
-  !!VR(damageFactor)&(attackDifference)>0:S(attackDifference) *5 +100 F100/400;
-  !!VR(damageFactor)&(attackDifference)<0:S(attackDifference) *5 :2 +100 F30/100;
-  !!VR(roundDamage:y):Si^threat_guardsDamage^ *(damageFactor) :100;
-  !!VR(fullRoundLoss):S(roundDamage) *100 :i^threat_profileTotalHP^ F0/200;
-!!en;
-!!FU(ThreatLevel_GroupInit):Pi^threat_rankHero^;
-!!VR(damagePerBlow:y):S0;
-!!VR(damagePerBlow)&(fullRoundLoss)>=0:S(roundDamage) :(guardStacksPlan);
-; guards faster than all your creatures that reach you in round 1 hit first:
-; one round of losses before your first cast (in a bank they stand close
-; around you: being faster is enough)
-!!VR(guardsFirst:y):S(FALSE);
-!!VR(guardsFirst)&i^threat_guardsReachShooters^=(TRUE)/i^threat_guardsMaxSpeed^>i^threat_armyMaxSpeed^:S(TRUE);
-!!VR(guardsFirst)&i^threat_isBank^=(TRUE)/i^threat_guardsMaxSpeed^>i^threat_armyMaxSpeed^/i^threat_guardsMaxSpeed^>=4:S(TRUE);
-; part of the guards (fight value) that shoots: it hits from round 1
-!!VR(guardsHundredth:y):Si^threat_planGuardsValue^ :100;
-!!VR(guardsHundredth)&(guardsHundredth)<1:S1;
-!!VR(shooterShare:y):Si^threat_guardsShooterFightValue^ :(guardsHundredth) F0/100;
-; shots from afar do half damage, except Sharpshooters (no range penalty)
-!!VR(farPercent:y):S50;
-!!if&i^threat_guardsShooterFightValue^>0;
-  !!VR(shooterHundredth:y):Si^threat_guardsShooterFightValue^ :100;
-  !!VR(shooterHundredth)&(shooterHundredth)<1:S1;
-  !!VR(noPenaltyShare:y):Si^threat_guardsNoPenaltyFightValue^ :(shooterHundredth) F0/100;
-  !!VR(farPercent):S(noPenaltyShare) :2 +50;
-!!en;
-; their shooters faster than your creatures shoot before your first cast
-!!VR(shootersFirst:y):S(FALSE);
-!!VR(shootersFirst)&(guardsFirst)=(FALSE)/(shooterShare)>0/i^threat_guardsMaxSpeed^>i^threat_armyMaxSpeed^:S(TRUE);
-!!VRi^threat_planFirstLoss^:S0;
-!!if|(guardsFirst)=(TRUE)/(shootersFirst)=(TRUE);
-  !!VR(firstLoss:y):Si^threat_planGuardsValue^ :(armyHundredth) *i^threat_roundLossPercent^ :100;
-  !!VR(firstLoss)&(fullRoundLoss)>=0:S(fullRoundLoss);
-  !!VR(firstBlows:y):S(guardStacksPlan);
-  !!VR(firstBlows)&(shootersFirst)=(TRUE):*(shooterShare) +50 :100;
-  !!VR(firstLoss)&(shootersFirst)=(TRUE):*(shooterShare) :100;
-  !!VR(firstBlowDamage:y):S(damagePerBlow);
-  !!VR(firstBlowDamage)&(shootersFirst)=(TRUE):S(damagePerBlow) *(farPercent) :100;     [shots from afar: half damage]
-  !!FU(ThreatLevel_GroupHit)&(damagePerBlow)>0:P(firstBlows)/(firstBlowDamage)/?(firstLoss);
-  !!VR(armyLeft):-(firstLoss);
-  !!VRi^threat_planFirstLoss^:S(firstLoss) F0/100;
-!!en;
-!!VRi^threat_planGuardsFirst^:S(guardsFirst);
-
 !!VR(manaLeft:y):S(mana);
 ; ShimmY Combo Skills "Archmage": 2 casts per round -> twice the casts per
 ; round (mana permitting); ResOunD "Casts" artifacts: +1..3 casts per round
@@ -857,36 +774,9 @@ ZVSE2
 !!VR(castsPerRound):+i^threat_acmCastsPerRound^;              [ACM Grandmaster Mage: Spell Grandmaster]
 !!VRi^threat_castsPerRound^:S(castsPerRound);
 !!VR(maxCasts:y):Si^threat_maxSpellCasts^ *(castsPerRound) +i^threat_acmExtraCasts^;   [ACM Extra Cast I: once per battle]
-; round in which the guards reach your army (about 12 hexes between the
-; armies, about 4 in a bank where they stand around you): before it they do not
-; hit you; reaching your shooters (not in a bank): round 1
-!!VR(reachRound:y):S1;
-!!VR(reachDistance:y):S12;
-!!VR(reachDistance)&i^threat_isBank^=(TRUE):S4;
-!!VR(reachRound)&i^threat_guardsMaxSpeed^>0:S(reachDistance) +i^threat_guardsMaxSpeed^ -1 :i^threat_guardsMaxSpeed^;   [rounded up]
-!!VR(reachRound)&i^threat_isBank^<>(TRUE)/i^threat_guardsReachShooters^=(TRUE):S1;
-!!VR(reachRound):F1/4;
-; their first blow on your army comes at the end of round (lossRound): if they
-; are faster than your creatures, they hit before your cast of round reachRound
-!!VR(lossRound:y):S(reachRound);
-!!VR(lossRound)&(reachRound)>1/i^threat_guardsMaxSpeed^>i^threat_armyMaxSpeed^:-1;
-; Chain Lightning: only while the guards are not next to your creatures (later
-; it jumps to yours too): the rounds before they reach you, and that round too
-; if your fastest creature acts before them
-!!if&i^threat_bestCastSpell^=(SPELL_CHAIN_LIGHTNING);
-  !!VR(chainRounds:y):S(reachRound) -1;
-  !!VR(chainRounds)&i^threat_armyMaxSpeed^>=i^threat_guardsMaxSpeed^:+1;
-  !!VR(chainRounds):F1/10;
-  !!VR(maxCasts):S(chainRounds) *(castsPerRound);
-!!en;
 !!VR(maxBuffs:y):Si^threat_buffSpellCount^ *(castsPerRound);
 !!VR(maxBuffs):F0/4;
 !!VR(castsDone:y):S0;
-; Death Chamber: the King (speed 50) casts his Death Ripples at the start of
-; every round while he lives (most of the guards still alive)
-!!FU(ThreatLevel_ChamberRipple):P?(rippleRound:y);
-!!VR(rippleLoss:y):S0;
-!!FU(ThreatLevel_OwnArmageddonKill)&(rippleRound)>0:Pi^threat_rankHero^/(rippleRound)/?(rippleLoss)/9;
 !!VR(buffsDone:y):S0;
 !!VR(killedPercent:y):S0;
 !!VR(buffSum:y):S0;
@@ -894,10 +784,8 @@ ZVSE2
   ; next damage cast
   !!VR(damageValue:y):S-1;
   !!VR(nextKill:y):S0;
-  !!if&(killPerCast)>0/(castsDone)<(maxCasts)/(manaLeft)>=(castCost)/(armyLeft)>0;
+  !!if&(killPerCast)>0/(castsDone)<(maxCasts)/(manaLeft)>=(castCost)/(killedPercent)<i^threat_maxSpellKillPercent^;
     !!VR(nextKill):S(killPerCast);
-    !!VR(castRound:y):S(castsDone) :(castsPerRound) +1;
-    !!VR(nextKill)&i^threat_isBank^=(TRUE)/(castRound)=1:Si^threat_bestCastKillEarly^;   [round 1 in a bank: the guards stand apart]
     !!VR(killRoom:y):S(vulnerablePercent) -(killedPercent);
     !!VR(nextKill):F0/(killRoom);
     !!VR(nextKill)&i^threat_bestCastOwnKill^>0/(nextKill)<=i^threat_bestCastOwnKill^:S0;   [Armageddon again: it would kill more of yours than of theirs]
@@ -919,56 +807,10 @@ ZVSE2
   !!en;
   !!br&(damageValue)<0/(buffValue)<0;
   !!if&(damageValue)>=(buffValue);
-    !!VR(roundStart:y):S(castsDone) %(castsPerRound);
-    !!if&(rippleLoss)>0/(roundStart)=0/(killedPercent)<90;
-      !!VR(armyLeft):-(rippleLoss);
-      !!VRi^threat_planRippleRounds^:+1;
-    !!en;
     !!VR(manaLeft):-(castCost);
     !!VR(castsDone):+1;
     !!VR(killedPercent):+(nextKill);
     !!VRi^threat_planDamage^:+(castDamage);
-    !!VR(armyLeft):-i^threat_bestCastOwnKill^;                 [Armageddon on your army]
-    !!VRi^threat_planOwnLoss^:+i^threat_bestCastOwnKill^;
-    ; end of a round: the guards still alive hit the army
-    !!VR(fullRounds:y):S(castsDone) :(castsPerRound) *(castsPerRound);
-    !!VR(roundEnd:y):S(castsDone) -(fullRounds);                [remainder]
-    !!VR(roundNumber:y):S(castsDone) :(castsPerRound);
-    ; the guards hit once they reach you; their shooters from round 1
-    !!if&(roundEnd)=0;
-      !!FU(ThreatLevel_WholeKills):P(killedPercent)/?(wholeKilled:y);
-      !!VR(guardsKilledValue:y):Si^threat_planGuardsValue^ :100 *(wholeKilled);
-      !!VR(guardsLeftValue:y):Si^threat_planGuardsValue^ -(guardsKilledValue);
-      !!VR(hittingShare:y):S100;                                 [part of the guards that hits this round]
-      !!VR(hittingShare)&(roundNumber)<(lossRound):S(shooterShare);
-      !!VR(hittingShare)&(roundNumber)=1/(guardsFirst)=(TRUE):S0;    [they already hit before your cast]
-      !!VR(hittingShare)&(roundNumber)=1/(shootersFirst)=(TRUE):-(shooterShare);
-      !!VR(hittingShare)&(hittingShare)<0:S0;
-      !!VR(guardsLeftValue):*(hittingShare) :100;
-      !!VR(roundLoss:y):S(guardsLeftValue) :(armyHundredth) *i^threat_roundLossPercent^ :100;
-      ; with their real damage: the guards alive (and hitting) x one round of all of them
-      !!if&(fullRoundLoss)>=0;
-        !!VR(aliveHundredth:y):Si^threat_planGuardsValue^ :100;
-        !!VR(aliveHundredth)&(aliveHundredth)<1:S1;
-        !!VR(alivePercent:y):S(guardsLeftValue) :(aliveHundredth);
-        !!VR(roundLoss):S(fullRoundLoss) *(alivePercent) :100;
-        ; each guard stack alive (and hitting) strikes once: its damage on your
-        ; most valuable kind of creature left (the stacks of one kind count together)
-        !!VR(aliveStacks:y):S(alivePercent) *(guardStacksPlan) +50 :100;    [rounded]
-        !!VR(aliveStacks)&(aliveStacks)<1/(alivePercent)>0:S1;
-        ; shots from afar (before their melee reaches you, or all shooters): range penalty, half damage
-        !!VR(blowDamage:y):S(damagePerBlow);
-        !!VR(blowDamage)|(roundNumber)<(lossRound)/(shooterShare)>=100:S(damagePerBlow) *(farPercent) :100;
-        !!FU(ThreatLevel_GroupHit)&(damagePerBlow)>0:P(aliveStacks)/(blowDamage)/?(roundLoss);
-      !!en;
-      !!VR(armyLeft):-(roundLoss);
-      !!if&i^threat_planRoundLoss^<0;                          [debug: first round]
-        !!VRi^threat_planRoundLoss^:S(roundLoss);
-        !!VRi^threat_planDebugKilled^:S(killedPercent);
-        !!VRi^threat_planDebugLeft^:S(guardsLeftValue);
-        !!VRi^threat_planDebugHundredth^:S(armyHundredth);
-      !!en;
-    !!en;
   !!el;
     !!VR(manaLeft):-(buffCost);
     !!VR(buffsDone):+1;
@@ -978,8 +820,6 @@ ZVSE2
 
 !!FU(ThreatLevel_WholeKills):P(killedPercent)/?(wholeKilledEnd:y);
 !!VRi^threat_planKill^:S(wholeKilledEnd);
-!!VRi^threat_planArmyLeft^:S(armyLeft);
-!!VRi^threat_planOwnLoss^:F0/100;
 !!VRi^threat_planCasts^:S(castsDone);
 !!VR(maxBuffBonus:y):Si^threat_maxBuffBonus^ +i^threat_specBuffExtra^;   [the specialty bonus is not cut]
 !!VR(buffSum):F0/(maxBuffBonus);
@@ -1130,7 +970,7 @@ ZVSE2
 ; whole creatures, so it is worth more against big ones (average hit points of the guards)
 !!if&(isGuard)<>(TRUE)/i^threat_guardsCount^>0;
   !!VR(ownStare:y):S(FALSE);
-  !!VR(ownStare)&(creatureType)=(MON_MIGHTY_GORGON):S(TRUE);
+  !!VR(ownStare)|(creatureType)=(MON_MIGHTY_GORGON)/(creatureType)=(MON_NIGHTMARE):S(TRUE);
   !!VR(ownStare)&i^threat_resoundOn^=(TRUE)/(creatureType)=244:S(TRUE);
   !!if&(ownStare)=(TRUE);
     !!VR(guardUnitHP:y):Si^threat_guardsHitPoints^ :i^threat_guardsCount^;
@@ -1140,6 +980,11 @@ ZVSE2
     !!VR(stareFactor:y):S100 +(stareChange);
     !!VR(fightValue):*(stareFactor) :100;
   !!en;
+!!en;
+; WoG Santa Gremlins: the Gremlins summoned around them
+!!if&(creatureType)=(MON_SANTA_GREMLIN);
+  !!VR(santaFactor:y):S100 +i^threat_santaGuardsPercent^;
+  !!VR(fightValue):*(santaFactor) :100;
 !!en;
 ; WoG option 46 "Berserker Flies": Dragon Flies strike and return, no retaliation, 20% Berserk
 !!UN:P46/?(berserkerFlies:y);
@@ -1172,7 +1017,7 @@ ZVSE2
 ; kind: 1 Death Stare, 2 drain, 3 ignores / lowers Defense (ignoredPercent)
 !!VR(abilityKind:y):S0;
 !!VR(ignoredPercent:y):S0;
-!!VR(abilityKind)&(creatureType)=(MON_MIGHTY_GORGON):S1;
+!!VR(abilityKind)|(creatureType)=(MON_MIGHTY_GORGON)/(creatureType)=(MON_NIGHTMARE):S1;   [Nightmare: WoG]
 !!VR(abilityKind)&(creatureType)=(MON_VAMPIRE_LORD):S2;
 !!VR(abilityKind)&(creatureType)=(MON_BLOOD_DRAGON):S2;     [WoG: drains blood]
 !!if|(creatureType)=(MON_BEHEMOTH)/(creatureType)=(MON_ANCIENT_BEHEMOTH)/(creatureType)=(MON_GHOST_BEHEMOTH);
@@ -1205,7 +1050,17 @@ ZVSE2
 ; 50%% chance abilities (Diamond Dragon blind, Hell Baron petrify, Blood Dragon
 ; aging, Lord of Thunder lightning)
 !!VR(wogBonus:y):S0;
-!!if|(creatureType)=(MON_HELL_BARON)/(creatureType)=(MON_BLOOD_DRAGON)/(creatureType)=(MON_DARKNESS_DRAGON)/(creatureType)=(MON_GHOST_BEHEMOTH)/(creatureType)=(MON_AZURE_DRAGON);
+!!VR(isFearsome:y):S(FALSE);
+!!VR(isFearsome)|(creatureType)=(MON_HELL_BARON)/(creatureType)=(MON_BLOOD_DRAGON)/(creatureType)=(MON_DARKNESS_DRAGON)/(creatureType)=(MON_GHOST_BEHEMOTH)/(creatureType)=(MON_AZURE_DRAGON):S(TRUE);
+!!if&i^threat_resoundOn^=(TRUE);                             ["Fear=1" in the ResOunD creature files]
+  !!VR(isFearsome)|(creatureType)=219/(creatureType)=224/(creatureType)=231/(creatureType)=238/(creatureType)=244/(creatureType)=245:S(TRUE);
+  !!VR(isFearsome)|(creatureType)=253/(creatureType)=254/(creatureType)=306/(creatureType)=346/(creatureType)=347/(creatureType)=354:S(TRUE);
+  ; Rebirth, once per battle: 50%% of the Divine Phoenixes, 80%% of the Red Skeletons (more hit points,
+  ; same damage: square root). Tiamat has it in its file too, but no casts in the creature table: never used
+  !!VR(wogBonus)&(creatureType)=252:+22;
+  !!VR(wogBonus)&(creatureType)=296:+34;
+!!en;
+!!if&(isFearsome)=(TRUE);
   !!FU(ThreatLevel_OwnFearlessShare):P(hero)/?(fearImmune:y);
   !!VR(fearPart:y):S100 -(fearImmune) *i^threat_wogFearPercent^ :100;
   !!VR(wogBonus):+(fearPart);
@@ -1627,6 +1482,30 @@ ZVSE2
   !!VR(abilityFactor):+(abilityPercent);
 !!en;
 !!VR(result):*(abilityFactor) :100;
+; ACM commander classes: extra strikes (percent of one strike), as in its script: Mastery of Fighter /
+; Ranger 33%%, Dragonslayer / Paladin 25%%, Prospector 1 (2 with Mastery), Mastery of Scout / Lancer 1,
+; Ancient with the Fighter / Ranger / Scout legacy 33%%; Mastery of the King: he acts twice.
+; Twice the damage with the same hit points: square root
+!!if&i^threat_acmOn^=(TRUE);
+  !!VR(extraStrike:y):S0;
+  !!VR(extraStrike)|(acmClass)=11/(acmClass)=21:S25;
+  !!VR(extraStrike)&(acmClass)=17:S100;
+  !!if&(acmMastery)=1;
+    !!VR(extraStrike)|(acmClass)=1/(acmClass)=2:S33;
+    !!VR(extraStrike)|(acmClass)=7/(acmClass)=27:S100;
+    !!VR(extraStrike)&(acmClass)=17:S200;
+  !!en;
+  !!VR(extraStrike)|i^Commander_%(hero)_Ancient_Fighter^=1/i^Commander_%(hero)_Ancient_Ranger^=1/i^Commander_%(hero)_Ancient_Scout^=1:S33;
+  !!VR(strikeRatio:y):S(extraStrike) +100;                   [percent]
+  !!VR(strikesTwice:y):S(abilityMask) &512;                  [bit 9: he already attacks twice]
+  !!VR(strikeRatio)&(strikesTwice)<>0:S(extraStrike) :2 +100;
+  !!VR(strikeRatio)&(acmClass)=16/(acmMastery)=1:S200;
+  !!if&(strikeRatio)>100;
+    !!VR(strikeRatio):*100;
+    !!FU(ThreatLevel_SquareRoot):P(strikeRatio)/?(strikeFactor:y);
+    !!VR(result):*(strikeFactor) :100;
+  !!en;
+!!en;
 ; speed: faster than a usual creature -> acts earlier and more often
 !!VR(speedFactor:y):S(speed) -i^threat_commanderBaseSpeed^ *i^threat_speedPointPercent^ +100;
 !!VR(speedFactor):F80/200;
@@ -2238,6 +2117,10 @@ ZVSE2
 !!VR(guardsLuck)&(armyHasDevils)=(TRUE):-1;
 !!VR(guardsLuck)&i^threat_guardsHasGhostBehemoths^=(TRUE):+1;   [WoG Ghost Behemoths: +1 luck to their allies]
 !!VR(guardsMorale)&i^threat_guardsRaiseMorale^=(TRUE):+1;       [Angels / Supreme Archangels: +1 morale to their allies]
+!!if&i^threat_acmOn^=(TRUE);                                 [ACM sets: Champion's Honor, Adventurer's Fidelity]
+  !!VR(guardsLuck):+i^threat_acmGuardsLuck^;
+  !!VR(guardsMorale)&i^threat_guardsHasLiving^=(TRUE):+i^threat_acmGuardsMorale^;
+!!en;
 ; Cursed Ground: no morale, no luck
 !!VR(cursedGround:y)|i^threat_specialTerrain^=21/i^threat_specialTerrain^=223:S(TRUE);
 !!if&(cursedGround)=(TRUE);
@@ -2303,8 +2186,7 @@ ZVSE2
   !!VR(speedFactor):-(shooterLoss);
 !!en;
 ; guards that reach us in round 1 hit first all our stacks that are slower than them
-; (when you cast spells, the round-by-round plan already counted their first blows)
-!!if&i^threat_guardsReachShooters^=(TRUE)/(slowFightValue)>0/(armyFightValue)>0/i^threat_planCasts^<=0;
+!!if&i^threat_guardsReachShooters^=(TRUE)/(slowFightValue)>0/(armyFightValue)>0;
   !!VR(armyHundredth:y):S(armyFightValue) :100;
   !!if&(armyHundredth)>0;
     !!VR(slowPercent:y):S(slowFightValue) :(armyHundredth);
@@ -2335,7 +2217,6 @@ ZVSE2
 !!VR(enemyShooterLoss)&(armyReachesShooters)=(FALSE):*2;
 !!VR(enemyShooterLoss)&(enemyShooterLoss)>i^threat_enemyShooterCap^:Si^threat_enemyShooterCap^;
 !!VR(enemyShooterLoss)&(enemyShooterLoss)<0:S0;
-!!VR(enemyShooterLoss)&i^threat_planCasts^>0:S0;              [already in the spell plan]
 !!VR(speedFactor):-(enemyShooterLoss);
 ; slow guards: our shooters fire freely until the guards reach them
 ; (rounds to cross ~12 hexes at the guards' best speed; every free round
@@ -2859,24 +2740,6 @@ ZVSE2
 !!VRi^threat_artFreeBuff^&(worn)>0:+6;                     [Precision]
 !!HE(hero):A2/(ART_ORB_OF_VULNERABILITY)/?(count)/?(worn);
 !!VRi^threat_artFreeBuff^&(worn)>0:+3;                     [Disease on the guards]
-
-
-** ---------------------------------------------------------------------
-**  Resurrection casts the hero can pay (0..2) -> i^threat_resurrectCasts^
-** ---------------------------------------------------------------------
-!?FU(ThreatLevel_ResurrectCasts);
-!#VA(hero:x) (mana:x);
-!!VRi^threat_resurrectCasts^:S0;
-!!FU(ThreatLevel_CanCast):P(hero)/(SPELL_RESURRECTION)/?(canCast:y);
-!!FU&(canCast)<>1:E;
-!!FU(ThreatLevel_SchoolLevel):P(hero)/(SKILL_EARTH_MAGIC)/?(earthLevel:y);
-!!VR(earthLevel):F0/3;
-!!SS(SPELL_RESURRECTION):C(earthLevel)/?(cost:y);
-!!VR(cost):-i^threat_spellCostCut^;                         [Magi in the army]
-!!VR(cost)&(cost)<1:S1;
-!!VRi^threat_resurrectCasts^:S(mana) :(cost) F0/2;
-!!VRi^threat_resurrectPercent^:S20;                         [Basic: they vanish after the battle]
-!!VRi^threat_resurrectPercent^&(earthLevel)>=2:S40;         [2 casts: -80%]
 
 
 ** ---------------------------------------------------------------------
@@ -3463,8 +3326,10 @@ ZVSE2
 !!VRi^threat_acmLuckFactor^:S100;
 !!VRi^threat_acmCastsPerRound^:S0;
 !!VRi^threat_acmExtraCasts^:S0;
-!!VRi^threat_acmSpellFactor^:S0;
 !!VRi^threat_acmPrecast^:S(FALSE);
+!!VRi^threat_acmFreeBuff^:S0;
+!!VRi^threat_acmGuardsMorale^:S0;
+!!VRi^threat_acmGuardsLuck^:S0;
 !!VRi^threat_acmIntimidation^:S(FALSE);
 !!VRi^threat_acmCommanderPercent^:S0;
 !!FU|i^threat_acmOn^<>(TRUE)/(hero)<0:E;
@@ -3473,6 +3338,8 @@ ZVSE2
 !!VR(damageSum:y):S0;
 !!VR(shooterValue:y):S0;
 !!VR(shooterDamageSum:y):S0;
+!!VR(armyStacks:y):S0;
+!!VR(allDamage:y):S0;                                      [damage of one attack of every stack]
 !!re (slot:y)/0/6;
   !!HE(hero):C0/(slot)/?(creatureType:y)/?(creatureCount:y);
   !!co|(creatureType)<0/(creatureCount)<=0;
@@ -3482,6 +3349,9 @@ ZVSE2
   !!VR(weighted:y):S(averageDamage) *(stackValue) :100;
   !!VR(totalValue):+(stackValue);
   !!VR(damageSum):+(weighted);
+  !!VR(stackDamage:y):S(damageLow) +(damageHigh) *(creatureCount) :2;
+  !!VR(allDamage):+(stackDamage);
+  !!VR(armyStacks):+1;
   !!VR(shooterFlag:y):S(creatureFlags) &(MON_FLAG_SHOOTER);
   !!if&(shooterFlag)<>0;
     !!VR(shooterValue):+(stackValue);
@@ -3562,18 +3432,14 @@ ZVSE2
   !!VRi^threat_acmCommanderPercent^:S120;                    [Commander +20% combat stats]
 !!en;
 ; casts: Master Mage / Battlemage / Druid: 1 extra cast per battle;
-; Grandmaster Mage: 1 extra cast per round, Channeling (first cast +15%: ~+7%)
+; Grandmaster Mage: 1 extra cast per round (Channeling: in the damage of each spell)
 !!VRi^threat_acmExtraCasts^|(heroClass)=2/(heroClass)=3/(heroClass)=6:S1;
 !!if&(heroClass)=2/(isGrandmaster)=(TRUE);
   !!VRi^threat_acmExtraCasts^:S0;
   !!VRi^threat_acmCastsPerRound^:S1;
-  !!VRi^threat_acmSpellFactor^:S107;
 !!en;
-; Grandmaster Adventurer: Coordinated Attack, +1 damage per unit (like Warfare)
-!!if&(heroClass)=4/(isGrandmaster)=(TRUE);
-  !!VR(coordinatedPart:y):S5000 :(armyDamage);
-  !!VRi^threat_acmPercent^:+(coordinatedPart);
-!!en;
+; Grandmaster Adventurer: Coordinated Attack (+1 damage per unit) is not counted: ACM shows
+; the message, but the line that deals the damage is switched off in its script
 ; Battlemage: Pre-Cast (one free cast), Intimidation (enemies -10% hit points)
 !!if&(heroClass)=3;
   !!VRi^threat_acmPrecast^:S(TRUE);
@@ -3583,6 +3449,53 @@ ZVSE2
 !!if&(heroClass)=5;
   !!VR(firstShotPart:y):S(shooterShare) :20;
   !!VRi^threat_acmPercent^:+(firstShotPart);
+!!en;
+; ----- artifact sets, counted by ACM (stats and critical hits are already in the numbers above) -----
+!!FU(Count_Set_Pieces):P(hero)/?(dragonSet:y)/0/?(wizardSet:y)/?(championSet:y)/?(adventurerSet:y)/?(lightSet:y)/?(darkSet:y)/0/0/0/0/?(archdevilSet:y)/?(angelicSet:y);
+!!FU(Count_Set_Pieces_2):P(hero)/?(battleMageSet:y);
+; Wizard's Knowledge (4 Tomes): 1 extra cast per battle
+!!VRi^threat_acmExtraCasts^&(wizardSet)>=4:+1;
+; Champion's Honor: enemies -1 luck, then -1 morale; Adventurer's Fidelity: -1 morale, then -1 luck
+!!VRi^threat_acmGuardsLuck^&(championSet)>=2:-1;
+!!VRi^threat_acmGuardsMorale^&(championSet)>=3:-1;
+!!VRi^threat_acmGuardsMorale^&(adventurerSet)>=2:-1;
+!!VRi^threat_acmGuardsLuck^&(adventurerSet)>=3:-1;
+; Priest of the Light: Bless on your army; Darzog's Armor: Curse on the guards (values of the buff list)
+!!VRi^threat_acmFreeBuff^&(lightSet)=6:+8;
+!!VRi^threat_acmFreeBuff^&(darkSet)=6:+5;
+; Angelic Alliance: 5 pieces +5%% hit points and +1 speed, 6 pieces +20%% and +2 (square root)
+!!VRi^threat_acmPercent^&(angelicSet)=5:+2;
+!!VRi^threat_acmSpeed^&(angelicSet)=5:+1;
+!!VRi^threat_acmPercent^&(angelicSet)=6:+10;
+!!VRi^threat_acmSpeed^&(angelicSet)=6:+2;
+; Battle Mages War Dress: +5 hit points for every creature (square root)
+!!if&(battleMageSet)=5;
+  !!FU(ThreatLevel_ArmyProfile):P(hero);
+  !!VR(dressHP:y):Si^threat_profileAverageHP^ F1/2147483647;
+  !!VR(dressPart:y):S250 :(dressHP) F0/40;
+  !!VRi^threat_acmPercent^:+(dressPart);
+!!en;
+; Archdevils Suite: +50 damage to every attack, 4 pieces +150 (in its script); 5 pieces: 25%% chance to strike again
+!!VR(flatDamage:y):S0;
+!!VR(flatDamage)&(archdevilSet)>=3:S50;
+!!VR(flatDamage)&(archdevilSet)>=4:S150;
+!!VRi^threat_acmPercent^&(archdevilSet)=5:+12;
+; Red Dragon Flame Tongue: fire damage in melee, half of the attacks: 5..104 + 2 x hero level, Dragon's
+; Fire set +50 / +150, twice with the Orb of Tempestuous Fire
+!!HE(hero):A2/38/?(tongueCount:y)/?(tongueWorn:y);
+!!if&(tongueWorn)>0;
+  !!VR(fireDamage:y):S(heroLevel) *2 +55;
+  !!VR(fireDamage)&(dragonSet)=4:+50;
+  !!VR(fireDamage)&(dragonSet)>=5:+150;
+  !!HE(hero):A2/(ART_ORB_OF_TEMPESTUOUS_FIRE)/?(orbCount:y)/?(orbWorn:y);
+  !!VR(fireDamage)&(orbWorn)>0:*2;
+  !!VR(fireDamage):*(meleeShare) :200;
+  !!VR(flatDamage):+(fireDamage);
+!!en;
+; flat damage: once per stack and attack, against the damage of the army (square root)
+!!if&(flatDamage)>0/(allDamage)>0;
+  !!VR(flatPart:y):S(flatDamage) *(armyStacks) *50 :(allDamage) F0/50;
+  !!VRi^threat_acmPercent^:+(flatPart);
 !!en;
 ; Druid: Natural Resistance, -4 x hero level damage from every attack
 !!if&(heroClass)=6/i^threat_guardsDamage^>0/i^threat_guardsStacks^>0;
@@ -4185,7 +4098,6 @@ ZVSE2
 !!VRi^threat_bestCastDamage^:S0;
 !!VRi^threat_bestCastCost^:S0;
 !!VRi^threat_bestCastKill^:S0;
-!!VRi^threat_bestCastKillEarly^:S0;
 !!VRi^threat_bestCastWidth^:S1;
 !!VRi^threat_bestCastOwnKill^:S0;
 !!VRi^threat_bestCastVulnerable^:S0;
@@ -4215,7 +4127,6 @@ ZVSE2
     !!VRi^threat_bestCastDamage^:Si^threat_titanDamage^;
     !!VRi^threat_bestCastCost^:S0;
     !!VRi^threat_bestCastKill^:S(arrowKill);
-    !!VRi^threat_bestCastKillEarly^:S(arrowKill);
     !!VRi^threat_bestCastVulnerable^:S(arrowVulnerable);
   !!en;
 !!en;
@@ -4246,7 +4157,11 @@ ZVSE2
 !!FU(ThreatLevel_BuffSpell):P(hero)/(SPELL_BLIND)/10;
 !!FU(ThreatLevel_BuffSpell):P(hero)/(SPELL_BERSERK)/10;
 !!FU(ThreatLevel_BuffSpell):P(hero)/(SPELL_HYPNOTIZE)/6;
-!!FU(ThreatLevel_BuffSpell):P(hero)/(SPELL_RESURRECTION)/15;
+; Resurrection: below Advanced Earth Magic the creatures vanish after the battle
+!!FU(ThreatLevel_SchoolLevel):P(hero)/(SKILL_EARTH_MAGIC)/?i^threat_resurrectSchool^;
+!!VRi^threat_resurrectBonus^:S15;
+!!VRi^threat_resurrectBonus^&i^threat_resurrectSchool^<2:S5;
+!!FU(ThreatLevel_BuffSpell):P(hero)/(SPELL_RESURRECTION)/i^threat_resurrectBonus^;
 !!FU(ThreatLevel_BuffSpell):P(hero)/(SPELL_ANIMATE_DEAD)/8;
 !!FU(ThreatLevel_BuffSpell):P(hero)/(SPELL_CLONE)/10;
 !!FU(ThreatLevel_BuffSpell):P(hero)/(SPELL_FRENZY)/6;
@@ -4269,20 +4184,25 @@ ZVSE2
 !!FU(ThreatLevel_SpellPlan):P(mana)/(guardsHitPoints)/?(buffBonus:y);
 ; ERA option 790 "Mana Arrow": one Magic Arrow with all the mana, if it hits harder
 ; than the whole plan (the buffs of the plan are not cast then: no mana left)
-!!if&i^threat_acmPrecast^=(TRUE);                            [ACM Battlemage Pre-Cast: one free best cast]
-  !!VRi^threat_planDamage^:+i^threat_bestCastDamage^;
-  !!VRi^threat_planKill^:+i^threat_bestCastKill^;
+!!if&i^threat_acmPrecast^=(TRUE);                            [ACM Battlemage Pre-Cast: a free random spell with triple damage: about 1.5 x the best one]
+  !!VRi^threat_precastDamage^:Si^threat_bestCastDamage^ *3 :2;
+  !!VRi^threat_precastKill^:Si^threat_bestCastKill^ *3 :2;
+  !!VRi^threat_planDamage^:+i^threat_precastDamage^;
+  !!VRi^threat_planKill^:+i^threat_precastKill^;
   !!VRi^threat_planKill^&i^threat_planKill^>i^threat_bestCastVulnerable^:Si^threat_bestCastVulnerable^;
 !!en;
+!!VRi^threat_planKill^&i^threat_planKill^>i^threat_maxSpellKillPercent^:Si^threat_maxSpellKillPercent^;
 !!FU(ThreatLevel_ManaArrow):P(hero)/(heroLevel)/?(arrowDamage:y);
 !!VR(arrowDamage)&i^threat_guardsMaxStackHitPoints^>0/(arrowDamage)>i^threat_guardsMaxStackHitPoints^:Si^threat_guardsMaxStackHitPoints^;   [one stack]
 !!VR(arrowDamage)&i^threat_guardsMaxStackHitPoints^>0/(arrowDamage)<0:S0;
 !!FU(ThreatLevel_KillPercent):P0/(arrowDamage)/?(arrowKill)/?(arrowVulnerable);           [a Magic Arrow]
+!!VR(arrowKill)&(arrowKill)>i^threat_maxSpellKillPercent^:Si^threat_maxSpellKillPercent^;
 !!if&(arrowKill)>i^threat_planKill^;
   !!VRi^threat_planDamage^:S(arrowDamage);
   !!VRi^threat_planKill^:S(arrowKill);
   !!VR(buffBonus):S0;
 !!en;
+!!VR(buffBonus)&i^threat_acmOn^=(TRUE):+i^threat_acmFreeBuff^;   [ACM sets: Bless / Curse at the start]
 !!VR(buffBonus):+i^threat_artFreeBuff^;                     [artifacts: free casts at the start]
 
 ; final multiplier (percent)
@@ -4298,20 +4218,13 @@ ZVSE2
 !!el;
   !!VR(heroPower):S(armyFightValue) *(finalMultiplier) :100;
 !!en;
-; your army lost while you cast (the guards that reached you, their shooters,
-; your own Armageddon / Death Ripple): the rest of the fight is with what is left
-!!VRi^threat_planOwnKeep^:Si^threat_planArmyLeft^ F0/100;
-!!if&i^threat_planOwnKeep^<100/i^threat_planCasts^>0;       [no casts: the normal fight counts it]
-  !!VR(heroPower):S(heroPower) :100 *i^threat_planOwnKeep^;
-!!en;
 
 ; ---------- the best damage spell lowers the guards power ----------
 !!VR(averageHitPoints:y):S(guardsHitPoints) :(guardsCount);
 !!VR(averageHitPoints)&(averageHitPoints)<1:S1;
 !!VR(averageFightValue:y):S(guardsFightValue) :(guardsCount);
 !!VR(spellDamage:y):Si^threat_planDamage^;
-; the spell plan: casts round after round until the guards it hurts are dead,
-; the mana ends or the army falls (immune guards and resistance per spell)
+; the spell plan (immune guards and resistance per spell, limited by the config)
 !!VR(arrowKill):Si^threat_planKill^ F0/99;
 !!VR(killedFightValue:y):S(guardsFightValue) :100 *(arrowKill);
 ; war machine damage before / during the fight (Enhanced Artillery shot, field
@@ -4405,18 +4318,6 @@ ZVSE2
 !!VR(threatLevel)&(powerRatio)>=i^threat_limitEasy^:S2;
 !!VR(threatLevel)&(powerRatio)>=i^threat_limitTrivial^:S1;
 
-; what your army already lost while you cast sets the lowest level (the level
-; tells your losses): a tenth Easy, a quarter Matched, half Challenging.
-; Only what the guards kill: your own Armageddon / Death Ripple is your choice
-; (it already lowers your power above)
-!!if&i^threat_planCasts^>0;
-  !!VRi^threat_planGuardsKeep^:Si^threat_planOwnKeep^ +i^threat_planOwnLoss^ F0/100;
-  !!VRi^threat_planLossLevel^:S1;
-  !!VRi^threat_planLossLevel^&i^threat_planGuardsKeep^<=90:S2;
-  !!VRi^threat_planLossLevel^&i^threat_planGuardsKeep^<=75:S3;
-  !!VRi^threat_planLossLevel^&i^threat_planGuardsKeep^<=50:S4;
-  !!VR(threatLevel)&i^threat_planLossLevel^>(threatLevel):Si^threat_planLossLevel^;
-!!en;
 !!VRi^threat_resultLevel^:S(threatLevel);
 !!FU(ThreatLevel_LevelText):P(threatLevel)/?(threatText:z);
 
@@ -4478,18 +4379,11 @@ ZVSE2
   !!VR(fireShieldText:y):Si^threat_fireShieldPercent^;
   !!VR(arrowDamage):Si^threat_bestCastSpell^;
   !!VR(arrowVulnerable):Si^threat_planCasts^;
-  !!VR(machineDamageText):Si^threat_planArmyLeft^;
   !!VR(fireShieldText):Si^threat_guardsMaxStackHitPoints^;
-  !!VR(message):+^%(newLine)Guards FV: %(guardsFightValue)  Spells: %(spellDamage) (%(arrowDamage) x%(arrowVulnerable), kills %(arrowKill)%%, army %(machineDamageText)%%, stack %(fireShieldText))^;
-  !!VR(machineDamageText):Si^threat_dbgCapArea^;
-  !!VR(fireShieldText):Si^threat_dbgCapBefore^;
+  !!VR(message):+^%(newLine)Guards FV: %(guardsFightValue)  Spells: %(spellDamage) (%(arrowDamage) x%(arrowVulnerable), kills %(arrowKill)%%, stack %(fireShieldText))^;
   !!VR(machineDamageText):Si^threat_debugMachineDamage^;
   !!VR(fireShieldText):Si^threat_fireShieldPercent^;
-  ; your army lost while casting: first blows / own spell / later rounds
-  !!VR(arrowDamage):Si^threat_planFirstLoss^;
-  !!VR(arrowVulnerable):Si^threat_planOwnLoss^;
-  !!VR(lostRounds:y):S100 -i^threat_planArmyLeft^ -(arrowDamage) -(arrowVulnerable);
-  !!VR(message):+^%(newLine)Machines: %(machineDamageText)  Fire Shield: %(fireShieldText)  Lost: %(arrowDamage)/%(arrowVulnerable)/%(lostRounds)  Left: %(guardsPower)^;
+  !!VR(message):+^%(newLine)Machines: %(machineDamageText)  Fire Shield: %(fireShieldText)  Left: %(guardsPower)^;
   !!VR(message):+^%(newLine)Ratio: %(powerRatio)  (100 = equal)^;
   ; short version for the 512 bytes game popup: level, guards, ratio, bank line
   !!VR(compactText:z):S^%(newLine)Guards FV: %(guardsFightValue)  Left: %(guardsPower)  Ratio: %(powerRatio)^;
@@ -4564,7 +4458,7 @@ ZVSE2
     !!VR(armyReachesShooters)&(flyerFlag)<>0/(creatureSpeed)>=i^threat_reachSpeedFlyer^:S(TRUE);
     !!VR(armyReachesShooters)&(creatureSpeed)>=i^threat_reachSpeedWalker^:S(TRUE);
     !!VR(armyHasDevils)|(creatureType)=(MON_DEVIL)/(creatureType)=(MON_ARCH_DEVIL):S(TRUE);
-    !!VR(armyHasGhostDragons)|(creatureType)=(MON_BONE_DRAGON)/(creatureType)=(MON_GHOST_DRAGON):S(TRUE);
+    !!VR(armyHasGhostDragons)|(creatureType)=(MON_BONE_DRAGON)/(creatureType)=(MON_GHOST_DRAGON)/(creatureType)=(MON_DRACOLICH):S(TRUE);
     !!VR(shooterFlag:y):S(creatureFlags) &(MON_FLAG_SHOOTER);
     !!VR(shootersFightValue)&(shooterFlag)<>0:+(fightValue);
     ; fire immune melee stacks take no Fire Shield damage (flag, or Efreet / Fire Elementals)
@@ -5193,10 +5087,7 @@ ZVSE2
 !!VR(difficulty:y):Si^threat_chamberDifficulty^;
 !!FU&(difficulty)<1:E;
 !!FU(ThreatLevel_ChamberRipple):P?(rippleDamage:y);
-; the rounds of the spell plan already counted it (while the King lived)
-!!VR(rippleRounds:y):Si^threat_battleRounds^ -i^threat_planRippleRounds^;
-!!VR(rippleRounds)&(rippleRounds)<0:S0;
-!!VR(rippleDamage):*(rippleRounds);
+!!VR(rippleDamage):*i^threat_battleRounds^;
 ; our losses (by fight value) from Death Ripple, and the living part of the army (Age)
 !!VR(armyValue:y):S0;
 !!VR(lostValue:y):S0;
@@ -5312,7 +5203,7 @@ ZVSE2
 !!VRi^threat_guardsKing3FightValue^:S0;
 
 ; Fire Shield of a creature, percent (100 = always, "20% Fire Shield" = 20):
-; Efreet Sultan, Sacred Phoenix, Lava Sharpshooter, or "Fire Shield" in the
+; Efreet Sultan, Sacred Phoenix, Lava Sharpshooter, Hell Steed, or "Fire Shield" in the
 ; creature description (TUM and other mods). Cached per creature type.
 !?FU(ThreatLevel_FireShieldWeight);
 !#VA(creatureType:x) (result:x);
@@ -5323,7 +5214,7 @@ ZVSE2
   !!VR(result):S(cached) -1;
   !!FU:E;
 !!en;
-!!VR(result)|(creatureType)=(MON_EFREET_SULTAN)/(creatureType)=(MON_SACRED_PHOENIX)/(creatureType)=(MON_LAVA_SHARPSHOOTER):S100;
+!!VR(result)|(creatureType)=(MON_EFREET_SULTAN)/(creatureType)=(MON_SACRED_PHOENIX)/(creatureType)=(MON_LAVA_SHARPSHOOTER)/(creatureType)=(MON_HELL_STEED):S100;
 ; ResOunD (Amethyst Data\Creatures\*.cfg "Fire shield=0.25" = 25%% back; 100 here = 20%%)
 !!if&i^threat_resoundOn^=(TRUE);
   !!VR(result)&(creatureType)=289:S100;
@@ -5446,6 +5337,7 @@ ZVSE2
 !!VR(factionBit:y):S1 Sd<<(creatureTown) Sd<<1;            [neutral (-1) = bit 0]
 !!VRi^threat_guardsFactionMask^:|(factionBit);
 !!VR(undeadFlag:y):S(creatureFlags) &(MON_FLAG_UNDEAD);
+!!VR(undeadFlag)&(creatureType)=(MON_DRACOLICH):S1;
 !!VRi^threat_guardsHasUndead^&(undeadFlag)<>0:S(TRUE);
 !!VR(noMoraleFlag:y):S(creatureFlags) &(MON_FLAG_NO_MORALE);
 !!VRi^threat_guardsHasLiving^&(noMoraleFlag)=0/(undeadFlag)=0:S(TRUE);   [golems, elementals, undead: no morale]
@@ -5464,12 +5356,16 @@ ZVSE2
 !!VR(fearless)|(mindImmune)<>0/(undeadFlag)<>0/(noMoraleFlag)<>0:S(TRUE);
 !!VRi^threat_guardsFearImmuneFightValue^&(fearless)=(TRUE):+(totalFightValue);
 !!VRi^threat_guardsHasDevils^|(creatureType)=(MON_DEVIL)/(creatureType)=(MON_ARCH_DEVIL):S(TRUE);
-!!VRi^threat_guardsHasGhostDragons^|(creatureType)=(MON_BONE_DRAGON)/(creatureType)=(MON_GHOST_DRAGON):S(TRUE);
+!!VRi^threat_guardsHasGhostDragons^|(creatureType)=(MON_BONE_DRAGON)/(creatureType)=(MON_GHOST_DRAGON)/(creatureType)=(MON_DRACOLICH):S(TRUE);
 ; immune to our damage spells: Magic Elementals and Black Dragons (all spells),
 ; Gold and Red Dragons (spells of level 1-4 / 1-3, so most damage spells)
 !!VR(spellImmune:y):S(FALSE);
 !!VR(spellImmune)|(creatureType)=(MON_MAGIC_ELEMENTAL)/(creatureType)=(MON_BLACK_DRAGON)/(creatureType)=(MON_GOLD_DRAGON)/(creatureType)=(MON_RED_DRAGON):S(TRUE);
 !!VR(spellImmune)|(creatureType)=(MON_DIAMOND_DRAGON)/(creatureType)=(MON_DARKNESS_DRAGON):S(TRUE);   [WoG level 8: all your spells]
+!!if&i^threat_resoundOn^=(TRUE);
+  !!VR(spellImmune)|(creatureType)=207/(creatureType)=231/(creatureType)=330/(creatureType)=362/(creatureType)=346/(creatureType)=347:S(TRUE);
+  !!VR(spellImmune)|(creatureType)=251/(creatureType)=324/(creatureType)=258/(creatureType)=297:S(TRUE);
+!!en;
 !!VR(spellImmune)&(creatureType)=(MON_AZURE_DRAGON):S(TRUE);  [spells of level 1-3]
 !!VRi^threat_guardsSpellImmuneFightValue^&(spellImmune)=(TRUE):+(totalFightValue);
 ; Golems: spell damage reduction, kept under the Orb of Vulnerability
@@ -5478,6 +5374,10 @@ ZVSE2
 !!VR(golemTaken)&(creatureType)=(MON_IRON_GOLEM):S25;
 !!VR(golemTaken)&(creatureType)=(MON_GOLD_GOLEM):S15;
 !!VR(golemTaken)&(creatureType)=(MON_DIAMOND_GOLEM):S5;
+!!if&i^threat_resoundOn^=(TRUE);
+  !!VR(golemTaken)|(creatureType)=209/(creatureType)=280:S20;   [Steel, Dragon Golem]
+  !!VR(golemTaken)&(creatureType)=271:S60;                      [Drake Golem]
+!!en;
 !!if&(golemTaken)<100;
   !!VR(golemExtra:y):S(stackHitPoints) *100 :(golemTaken) -(stackHitPoints);
   !!VRi^threat_golemExtraHP^:+(golemExtra);

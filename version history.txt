@@ -1,4 +1,10 @@
 
+v1.2
+- Simplified spell evaluation: the threat level now more accurately reflects the power difference between your hero and the guards. Damage spells can kill at most 50% of the guards.
+- Added WoG creature abilities (Santa Gremlins, Hell Steeds, Dracoliches, Nightmares and elemental Messengers).
+- Improved Advanced Classes Mod support (class abilities, artifact sets, spell damage bonuses and commander extra strikes).
+- Added more Third Upgrade Mod creature abilities (spell immunities, resistances, Fear, Rebirth).
+
 v1.1
 - Greatly improved mage hero evaluation (smarter use of damage spells, removed the spell damage cap and accounted for mods that allow 2 casts per turn (ACM, Combo skills); heroes can now defeat all guards using spells alone, provided they have enough mana and survive long enough).
 - Added creature abilities that depend on your army (Death Stare, Life Drain, Defense ignoring); added Rebirth.
