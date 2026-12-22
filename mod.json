@@ -22,7 +22,7 @@
 		"file": "threat-level.png",
 		"index": 0
 	},
-	"mod_version": "1.1",
+	"mod_version": "1.2",
 	"priority": 0,
 	"compatibility": {
 		"class": "default",
