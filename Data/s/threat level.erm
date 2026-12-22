@@ -385,6 +385,17 @@ ZVSE2
 !!FU&(ownKill)>=i^threat_ownSpellMaxLoss^:E;                   [not Trivial with it: not cast]
 !!VR(usefulKill:y):S(killPercent) -(ownKill);
 !!FU&(usefulKill)<=0/(ownKill)>0:E;
+; the best one besides Chain Lightning (it is counted only in the first round: the next casts are this one)
+!!VR(nextUseful:y):Si^threat_nextCastKill^ -i^threat_nextCastOwnKill^;
+!!if&(spell)<>(SPELL_CHAIN_LIGHTNING)/(killPercent)>0/(usefulKill)>(nextUseful);
+  !!VRi^threat_nextCastOwnKill^:S(ownKill);
+  !!VRi^threat_nextCastKill^:S(killPercent);
+  !!VRi^threat_nextCastWidth^:S(stacksHit) +9 :10;
+  !!VRi^threat_nextCastVulnerable^:S(vulnerablePercent);
+  !!VRi^threat_nextCastSpell^:S(spell);
+  !!VRi^threat_nextCastDamage^:S(damage);
+  !!VRi^threat_nextCastCost^:S(manaCost);
+!!en;
 !!VR(bestUseful:y):Si^threat_bestCastKill^ -i^threat_bestCastOwnKill^;
 !!if|(usefulKill)>(bestUseful)/i^threat_bestCastKill^=0;
   !!if&(killPercent)>0;
@@ -766,6 +777,8 @@ ZVSE2
 !!VR(castCost:y):Si^threat_bestCastCost^;
 !!VR(killPerCast:y):Si^threat_bestCastKill^;                  [percent of the guards one cast kills]
 !!VR(vulnerablePercent:y):Si^threat_bestCastVulnerable^;      [the rest is immune to that spell]
+!!VR(castOwnKill:y):Si^threat_bestCastOwnKill^;
+!!VRi^threat_planFirstCasts^:S0;                             [casts of the best spell; the rest are i^threat_nextCastSpell^]
 !!VR(manaLeft:y):S(mana);
 ; ShimmY Combo Skills "Archmage": 2 casts per round -> twice the casts per
 ; round (mana permitting); ResOunD "Casts" artifacts: +1..3 casts per round
@@ -788,7 +801,8 @@ ZVSE2
     !!VR(nextKill):S(killPerCast);
     !!VR(killRoom:y):S(vulnerablePercent) -(killedPercent);
     !!VR(nextKill):F0/(killRoom);
-    !!VR(nextKill)&i^threat_bestCastOwnKill^>0/(nextKill)<=i^threat_bestCastOwnKill^:S0;   [Armageddon again: it would kill more of yours than of theirs]
+    !!VR(nextKill)&(nextKill)<0:S0;
+    !!VR(nextKill)&(castOwnKill)>0/(nextKill)<=(castOwnKill):S0;   [Armageddon again: it would kill more of yours than of theirs]
     !!VR(killedAfter:y):S(killedPercent) +(nextKill);
     !!VR(survivors:y):S100 -(killedAfter);
     !!VR(survivors)&(survivors)<10:S10;
@@ -811,6 +825,18 @@ ZVSE2
     !!VR(castsDone):+1;
     !!VR(killedPercent):+(nextKill);
     !!VRi^threat_planDamage^:+(castDamage);
+    ; Chain Lightning only in the first round, 1 per cast of that round (then the guards are
+    ; next to your army): go on with the best other spell, also when the mana is too low for another Chain
+    !!if&i^threat_planFirstCasts^=0/i^threat_bestCastSpell^=(SPELL_CHAIN_LIGHTNING);
+    !!if|(castsDone)>=(castsPerRound)/(manaLeft)<(castCost);
+      !!VRi^threat_planFirstCasts^:S(castsDone);
+      !!VR(castDamage):Si^threat_nextCastDamage^;
+      !!VR(castCost):Si^threat_nextCastCost^;
+      !!VR(killPerCast):Si^threat_nextCastKill^;
+      !!VR(vulnerablePercent):Si^threat_nextCastVulnerable^;
+      !!VR(castOwnKill):Si^threat_nextCastOwnKill^;
+    !!en;
+    !!en;
   !!el;
     !!VR(manaLeft):-(buffCost);
     !!VR(buffsDone):+1;
@@ -818,6 +844,8 @@ ZVSE2
   !!en;
 !!en;
 
+; a second spell with a wider area
+!!VRi^threat_bestCastWidth^&i^threat_planFirstCasts^>0/(castsDone)>i^threat_planFirstCasts^/i^threat_nextCastWidth^>i^threat_bestCastWidth^:Si^threat_nextCastWidth^;
 !!FU(ThreatLevel_WholeKills):P(killedPercent)/?(wholeKilledEnd:y);
 !!VRi^threat_planKill^:S(wholeKilledEnd);
 !!VRi^threat_planCasts^:S(castsDone);
@@ -4102,6 +4130,13 @@ ZVSE2
 !!VRi^threat_bestCastOwnKill^:S0;
 !!VRi^threat_bestCastVulnerable^:S0;
 !!VRi^threat_bestCastSpell^:S-1;
+!!VRi^threat_nextCastDamage^:S0;                             [the best spell besides Chain Lightning]
+!!VRi^threat_nextCastCost^:S0;
+!!VRi^threat_nextCastKill^:S0;
+!!VRi^threat_nextCastWidth^:S1;
+!!VRi^threat_nextCastOwnKill^:S0;
+!!VRi^threat_nextCastVulnerable^:S0;
+!!VRi^threat_nextCastSpell^:S-1;
 !!FU(ThreatLevel_WearsOrbOfVulnerability):P(hero)/?i^threat_wearsOrb^;   [negates the guards' immunities]
 !!FU(ThreatLevel_DamageSpell):P(hero)/(SPELL_MAGIC_ARROW)/5/10/10/100/-1/0;
 !!FU(ThreatLevel_DamageSpell):P(hero)/(SPELL_ICE_BOLT)/8/10/20/100/(SKILL_WATER_MAGIC)/1;
@@ -4123,7 +4158,19 @@ ZVSE2
   !!VRi^threat_titanDamage^:S600;
   !!VRi^threat_titanDamage^&i^threat_guardsMaxStackHitPoints^>0/i^threat_titanDamage^>i^threat_guardsMaxStackHitPoints^:Si^threat_guardsMaxStackHitPoints^;
   !!FU(ThreatLevel_KillPercent):P2/i^threat_titanDamage^/?(arrowKill:y)/?(arrowVulnerable:y);   [a Lightning Bolt]
+  !!if&(arrowKill)>=i^threat_nextCastKill^/(arrowKill)>0;
+    !!VRi^threat_nextCastDamage^:Si^threat_titanDamage^;
+    !!VRi^threat_nextCastCost^:S0;
+    !!VRi^threat_nextCastKill^:S(arrowKill);
+    !!VRi^threat_nextCastWidth^:S1;
+    !!VRi^threat_nextCastOwnKill^:S0;
+    !!VRi^threat_nextCastVulnerable^:S(arrowVulnerable);
+    !!VRi^threat_nextCastSpell^:S(SPELL_TITANS_LIGHTNING_BOLT);
+  !!en;
   !!if&(arrowKill)>=i^threat_bestCastKill^/(arrowKill)>0;
+    !!VRi^threat_bestCastSpell^:S(SPELL_TITANS_LIGHTNING_BOLT);
+    !!VRi^threat_bestCastOwnKill^:S0;
+    !!VRi^threat_bestCastWidth^:S1;
     !!VRi^threat_bestCastDamage^:Si^threat_titanDamage^;
     !!VRi^threat_bestCastCost^:S0;
     !!VRi^threat_bestCastKill^:S(arrowKill);
@@ -4380,7 +4427,15 @@ ZVSE2
   !!VR(arrowDamage):Si^threat_bestCastSpell^;
   !!VR(arrowVulnerable):Si^threat_planCasts^;
   !!VR(fireShieldText):Si^threat_guardsMaxStackHitPoints^;
-  !!VR(message):+^%(newLine)Guards FV: %(guardsFightValue)  Spells: %(spellDamage) (%(arrowDamage) x%(arrowVulnerable), kills %(arrowKill)%%, stack %(fireShieldText))^;
+  !!if&i^threat_planFirstCasts^>0/(arrowVulnerable)>i^threat_planFirstCasts^;   [Chain Lightning in the first round + the other spell]
+    !!VR(arrowVulnerable):-i^threat_planFirstCasts^;
+    !!VR(machineDamageText):Si^threat_planFirstCasts^;
+    !!VR(message):+^%(newLine)Guards FV: %(guardsFightValue)  Spells: %(spellDamage) (%(arrowDamage) x%(machineDamageText)^;
+    !!VR(machineDamageText):Si^threat_nextCastSpell^;
+    !!VR(message):+^ + %(machineDamageText) x%(arrowVulnerable), kills %(arrowKill)%%, stack %(fireShieldText))^;
+  !!el;
+    !!VR(message):+^%(newLine)Guards FV: %(guardsFightValue)  Spells: %(spellDamage) (%(arrowDamage) x%(arrowVulnerable), kills %(arrowKill)%%, stack %(fireShieldText))^;
+  !!en;
   !!VR(machineDamageText):Si^threat_debugMachineDamage^;
   !!VR(fireShieldText):Si^threat_fireShieldPercent^;
   !!VR(message):+^%(newLine)Machines: %(machineDamageText)  Fire Shield: %(fireShieldText)  Left: %(guardsPower)^;
