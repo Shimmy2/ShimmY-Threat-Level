@@ -1,7 +1,7 @@
 ZVSE2
 
 ** =====================================================================
-**  SHIMMY THREAT LEVEL v1.0  -  Heroes 3 ERA
+**  SHIMMY THREAT LEVEL v1.3  -  Heroes 3 ERA
 **
 **  Right-click on a monster, creature bank (incl. Derelict Ship, Dragon
 **  Utopia, Crypt, Shipwreck and the WoGify banks), guarded dwelling or
@@ -76,8 +76,15 @@ ZVSE2
 !!VRi^threat_commanderBaseSpeed^:S6;        commander speed above this: +speedPointPercent per point
 
 ; Shooters with the melee penalty (half damage when attacked in melee) count
-; this percent of their fight value (both sides; Evil Eyes etc. have no penalty)
+; this percent of their fight value (both sides; Evil Eyes etc. have no penalty).
+; Guards that shoot, if none of your stacks can reach them in round 1 (not in banks):
+; no melee penalty, a bonus for shooting instead (the fight value table does not
+; count the shooting, nor the second shot: Archers = Marksmen, Wood Elves = Grand Elves)
 !!VRi^threat_meleePenaltyPercent^:S80;
+!!VRi^threat_guardsRangedPercent^:S125;          shooters with the melee penalty (Archers, Monks, Cyclops)
+!!VRi^threat_guardsRangedNoPenaltyPercent^:S125; shooters without it (Magi, Titans, Evil Eyes)
+!!VRi^threat_guardsRangedNoRangePercent^:S130;   shooters without the range penalty (Sharpshooters, WoG Arctic / Lava Sharpshooters)
+!!VRi^threat_shootTwicePercent^:S130;            two shots (Marksmen, Grand Elves): on top of these for the guards, always for your army
 
 ; Creatures whose game fight value is too low because of WoG abilities
 !!VRi^threat_berserkerFlyPercent^:S120;  Dragon Flies with the WoG "Berserker Flies" option
@@ -982,6 +989,11 @@ ZVSE2
 !!VR(isShooter:y):S(creatureFlags) &(MON_FLAG_SHOOTER);
 !!VR(noMeleePenalty:y):S(creatureFlags) &(MON_FLAG_NO_MELEE_PENALTY);
 !!VR(fightValue)&(isShooter)<>0/(noMeleePenalty)=0:*i^threat_meleePenaltyPercent^ :100;
+; your shooters with two shots: the table does not count the second one (the guards': see ThreatLevel_AddGuardStats)
+!!if&(isGuard)<>(TRUE)/(isShooter)<>0;
+  !!VR(twoShots:y):S(creatureFlags) &(MON_FLAG_ATTACKS_TWICE);
+  !!VR(fightValue)&(twoShots)<>0:*i^threat_shootTwicePercent^ :100;
+!!en;
 ; Enchanters cast free Expert mass buffs on their own army every few rounds
 !!VR(fightValue)&(creatureType)=(MON_ENCHANTER):*i^threat_enchanterPercent^ :100;
 !!if&(isGuard)=(TRUE);
@@ -3963,6 +3975,8 @@ ZVSE2
 !!VR(armyHasGhostDragons:y):Si^threat_scan_armyHasGhostDragons^;
 !!VR(armyReachesShooters:y):Si^threat_scan_armyReachesShooters^;
 !!VR(armyReachesShooters)&i^threat_isBank^=(TRUE):S(TRUE);   [bank: the guards stand around our army, every stack reaches some]
+!!VRi^threat_guardsBaseValue^:S(guardsFightValue);              [for the share of the shooters]
+!!VR(guardsFightValue)&(armyReachesShooters)=(FALSE):+i^threat_guardsRangedExtraValue^;   [guards that shoot freely: bonus instead of the melee penalty]
 !!VR(armyStatWeight:y):Si^threat_scan_armyStatWeight^;
 !!VR(commanderFightValue:y):Si^threat_scan_commanderFightValue^;
 !!VR(shootersPercent:y):Si^threat_scan_shootersPercent^;
@@ -4342,7 +4356,7 @@ ZVSE2
 !!VR(guardsPower)&(guardsPower)<1:S1;
 
 ; ---------- speed and shooters: losses at the start of the fight ----------
-!!FU(ThreatLevel_SpeedFactor):P(heroPower)/(guardsPower)/(guardsFightValue)/(shootersPercent)/(slowFightValue)/(armyFightValue)/(armyReachesShooters)/?(speedFactor:y);
+!!FU(ThreatLevel_SpeedFactor):P(heroPower)/(guardsPower)/i^threat_guardsBaseValue^/(shootersPercent)/(slowFightValue)/(armyFightValue)/(armyReachesShooters)/?(speedFactor:y);
 !!if&(heroPower)>=1000000;
   !!VR(heroPower):S(heroPower) :100 *(speedFactor);
 !!el;
@@ -4661,6 +4675,7 @@ ZVSE2
   !!VRi^threat_realSpellHP%(spellClass)^:Si^threat_spellHP%(spellClass)^;
 !!en;
 !!VRi^threat_realGolemExtraHP^:Si^threat_golemExtraHP^;
+!!VRi^threat_realRangedExtraValue^:Si^threat_guardsRangedExtraValue^;
 !!VR(realHasLiving:y):Si^threat_guardsHasLiving^;
 !!VR(realStacks:y):Si^threat_guardsStacks^;
 !!VR(realMaxStackHitPoints:y):Si^threat_guardsMaxStackHitPoints^;
@@ -4821,6 +4836,7 @@ ZVSE2
   !!VRi^threat_spellHP%(spellClass)^:Si^threat_realSpellHP%(spellClass)^;
 !!en;
 !!VRi^threat_golemExtraHP^:Si^threat_realGolemExtraHP^;
+!!VRi^threat_guardsRangedExtraValue^:Si^threat_realRangedExtraValue^;
 !!VRi^threat_guardsHasLiving^:S(realHasLiving);
 !!VRi^threat_guardsStacks^:S(realStacks);
 !!VRi^threat_guardsMaxStackHitPoints^:S(realMaxStackHitPoints);
@@ -5227,6 +5243,7 @@ ZVSE2
 !!VRi^threat_guardsReachShooters^:S(FALSE);
 !!VRi^threat_guardsShooterFightValue^:S0;
 !!VRi^threat_guardsNoPenaltyFightValue^:S0;
+!!VRi^threat_guardsRangedExtraValue^:S0;
 !!VRi^threat_guardsHasBloodDragons^:S(FALSE);
 !!VRi^threat_guardsHasHellBarons^:S(FALSE);
 !!VRi^threat_guardsHasGhostBehemoths^:S(FALSE);
@@ -5378,6 +5395,25 @@ ZVSE2
 !!VRi^threat_guardsCasterFightValue^&(creatureType)=(MON_FAERIE_DRAGON):+(totalFightValue);   [our Resistance matters only against damage spells: Faerie Dragons]
 !!VR(shooterFlag)&(spellCasts)>0:S1;
 !!VRi^threat_guardsShooterFightValue^&(shooterFlag)<>0:+(totalFightValue);
+; the fight value table does not count the shooting: what the
+; shooters are worth more while you cannot reach them (used in ThreatLevel_Compute)
+!!VR(rangedFlag:y):S(creatureFlags) &(MON_FLAG_SHOOTER);
+!!if&(rangedFlag)<>0/(isCommander)=(FALSE);
+  !!VR(meleeFlag:y):S(creatureFlags) &(MON_FLAG_NO_MELEE_PENALTY);
+  !!VR(rangedPercent:y):Si^threat_guardsRangedPercent^;
+  !!VR(rangedPercent)&(meleeFlag)<>0:Si^threat_guardsRangedNoPenaltyPercent^;
+  !!VR(rangedPercent)|(creatureType)=(MON_SHARPSHOOTER)/(creatureType)=(MON_ARCTIC_SHARPSHOOTER)/(creatureType)=(MON_LAVA_SHARPSHOOTER):Si^threat_guardsRangedNoRangePercent^;
+  !!VR(shootsTwice:y):S(creatureFlags) &(MON_FLAG_ATTACKS_TWICE);
+  !!VR(rangedPercent)&(shootsTwice)<>0:*i^threat_shootTwicePercent^ :100;
+  !!VR(rangedPercent)&(meleeFlag)=0:*100 :i^threat_meleePenaltyPercent^;   [without the melee penalty of ThreatLevel_FightValue]
+  !!VR(rangedPercent):-100;
+  !!if&(totalFightValue)>=1000000;
+    !!VR(rangedExtra:y):S(totalFightValue) :100 *(rangedPercent);
+  !!el;
+    !!VR(rangedExtra):S(totalFightValue) *(rangedPercent) :100;
+  !!en;
+  !!VRi^threat_guardsRangedExtraValue^:+(rangedExtra);
+!!en;
 !!VRi^threat_guardsHasBloodDragons^&(creatureType)=(MON_BLOOD_DRAGON):S(TRUE);
 !!VRi^threat_guardsHasHellBarons^&(creatureType)=(MON_HELL_BARON):S(TRUE);
 !!VRi^threat_guardsHasGhostBehemoths^&(creatureType)=(MON_GHOST_BEHEMOTH):S(TRUE);

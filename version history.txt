@@ -1,4 +1,8 @@
 
+v1.3
+- Improved evaluation of ranged guards. Shooters without a range penalty and those that shoot twice get a bigger bonus.
+- Your own creatures that shoot twice (Marksmen, Grand Elves) are now worth more.
+
 v1.2
 - Simplified spell evaluation: the threat level now more accurately reflects the power difference between your hero and the guards. Damage spells can kill at most 50% of the guards.
 - Added WoG creature abilities (Santa Gremlins, Hell Steeds, Dracoliches, Nightmares and elemental Messengers).
