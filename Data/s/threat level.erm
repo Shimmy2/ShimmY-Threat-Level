@@ -77,7 +77,7 @@ ZVSE2
 
 ; Shooters with the melee penalty (half damage when attacked in melee) count
 ; this percent of their fight value (both sides; Evil Eyes etc. have no penalty).
-; Guards that shoot, if none of your stacks can reach them in round 1 (not in banks):
+; Guards that shoot, on the map (in banks 100: no penalty, no bonus; Death Chamber: balanced on its own):
 ; no melee penalty, a bonus for shooting instead (the fight value table does not
 ; count the shooting, nor the second shot: Archers = Marksmen, Wood Elves = Grand Elves)
 !!VRi^threat_meleePenaltyPercent^:S80;
@@ -156,6 +156,7 @@ ZVSE2
 
 ; Creature banks: your army stands in the middle, surrounded, no Tactics, no war machines
 !!VRi^threat_bankPercent^:S115;          bank guards power x 1.15 (surrounding is counted in the bank first strike)
+!!VRi^threat_slowGuardSpeed^:S4;         guards this slow (or slower) that do not shoot do not surround you: their stacks do not count for it
 !!VRi^threat_revealExact^:S0;            0 = only what the player can see, 1 = always the exact level
 !!VRi^threat_chamberPercent^:S100;       Death Chamber: extra on top of the bank bonus and the computed effects (100 = nothing extra)
 !!VRi^threat_lichKingPercent^:S150;      Lich King: speed 50 and endless retaliation (real stats, double attack and the rest are computed)
@@ -2271,10 +2272,10 @@ ZVSE2
 !!VR(speedFactor):F20/250;
 
 
-** bank bonus by the number of guard stacks: 1 stack = 100 (none), 5+ = full percent
+** bank bonus by the number of guard stacks (without the slow ones): 1 stack = 100 (none), 5+ = full percent
 !?FU(ThreatLevel_SurroundPercent);
 !#VA(fullPercent:x) (result:x);
-!!VR(surroundShare:y):Si^threat_guardsStacks^ -1 *25;
+!!VR(surroundShare:y):Si^threat_guardsStacks^ -i^threat_guardsSlowStacks^ -1 *25;
 !!VR(surroundShare):F0/100;
 !!VR(result):S(fullPercent) -100 *(surroundShare) :100 +100;
 
@@ -3976,7 +3977,8 @@ ZVSE2
 !!VR(armyReachesShooters:y):Si^threat_scan_armyReachesShooters^;
 !!VR(armyReachesShooters)&i^threat_isBank^=(TRUE):S(TRUE);   [bank: the guards stand around our army, every stack reaches some]
 !!VRi^threat_guardsBaseValue^:S(guardsFightValue);              [for the share of the shooters]
-!!VR(guardsFightValue)&(armyReachesShooters)=(FALSE):+i^threat_guardsRangedExtraValue^;   [guards that shoot freely: bonus instead of the melee penalty]
+!!VR(guardsFightValue)&i^threat_isBank^<>(TRUE):+i^threat_guardsRangedExtraValue^;   [guards that shoot: bonus instead of the melee penalty]
+!!VR(guardsFightValue)&i^threat_isBank^=(TRUE)/i^threat_isChamber^<>(TRUE):+i^threat_guardsBankExtraValue^;   [banks: only without the melee penalty]
 !!VR(armyStatWeight:y):Si^threat_scan_armyStatWeight^;
 !!VR(commanderFightValue:y):Si^threat_scan_commanderFightValue^;
 !!VR(shootersPercent:y):Si^threat_scan_shootersPercent^;
@@ -4676,6 +4678,8 @@ ZVSE2
 !!en;
 !!VRi^threat_realGolemExtraHP^:Si^threat_golemExtraHP^;
 !!VRi^threat_realRangedExtraValue^:Si^threat_guardsRangedExtraValue^;
+!!VRi^threat_realBankExtraValue^:Si^threat_guardsBankExtraValue^;
+!!VRi^threat_realSlowStacks^:Si^threat_guardsSlowStacks^;
 !!VR(realHasLiving:y):Si^threat_guardsHasLiving^;
 !!VR(realStacks:y):Si^threat_guardsStacks^;
 !!VR(realMaxStackHitPoints:y):Si^threat_guardsMaxStackHitPoints^;
@@ -4837,6 +4841,8 @@ ZVSE2
 !!en;
 !!VRi^threat_golemExtraHP^:Si^threat_realGolemExtraHP^;
 !!VRi^threat_guardsRangedExtraValue^:Si^threat_realRangedExtraValue^;
+!!VRi^threat_guardsBankExtraValue^:Si^threat_realBankExtraValue^;
+!!VRi^threat_guardsSlowStacks^:Si^threat_realSlowStacks^;
 !!VRi^threat_guardsHasLiving^:S(realHasLiving);
 !!VRi^threat_guardsStacks^:S(realStacks);
 !!VRi^threat_guardsMaxStackHitPoints^:S(realMaxStackHitPoints);
@@ -5244,6 +5250,8 @@ ZVSE2
 !!VRi^threat_guardsShooterFightValue^:S0;
 !!VRi^threat_guardsNoPenaltyFightValue^:S0;
 !!VRi^threat_guardsRangedExtraValue^:S0;
+!!VRi^threat_guardsBankExtraValue^:S0;
+!!VRi^threat_guardsSlowStacks^:S0;
 !!VRi^threat_guardsHasBloodDragons^:S(FALSE);
 !!VRi^threat_guardsHasHellBarons^:S(FALSE);
 !!VRi^threat_guardsHasGhostBehemoths^:S(FALSE);
@@ -5396,8 +5404,9 @@ ZVSE2
 !!VR(shooterFlag)&(spellCasts)>0:S1;
 !!VRi^threat_guardsShooterFightValue^&(shooterFlag)<>0:+(totalFightValue);
 ; the fight value table does not count the shooting: what the
-; shooters are worth more while you cannot reach them (used in ThreatLevel_Compute)
+; shooters are worth more on the map (used in ThreatLevel_Compute)
 !!VR(rangedFlag:y):S(creatureFlags) &(MON_FLAG_SHOOTER);
+!!VRi^threat_guardsSlowStacks^&(rangedFlag)=0/(creatureSpeed)<=i^threat_slowGuardSpeed^:+1;   [Dendroids, Dwarves, Golems...: see ThreatLevel_SurroundPercent]
 !!if&(rangedFlag)<>0/(isCommander)=(FALSE);
   !!VR(meleeFlag:y):S(creatureFlags) &(MON_FLAG_NO_MELEE_PENALTY);
   !!VR(rangedPercent:y):Si^threat_guardsRangedPercent^;
@@ -5413,6 +5422,9 @@ ZVSE2
     !!VR(rangedExtra):S(totalFightValue) *(rangedPercent) :100;
   !!en;
   !!VRi^threat_guardsRangedExtraValue^:+(rangedExtra);
+  ; banks: the value without the melee penalty
+  !!VR(rangedExtra):S(totalFightValue) :i^threat_meleePenaltyPercent^ *100 -(totalFightValue);
+  !!VRi^threat_guardsBankExtraValue^&(meleeFlag)=0:+(rangedExtra);
 !!en;
 !!VRi^threat_guardsHasBloodDragons^&(creatureType)=(MON_BLOOD_DRAGON):S(TRUE);
 !!VRi^threat_guardsHasHellBarons^&(creatureType)=(MON_HELL_BARON):S(TRUE);
